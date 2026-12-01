@@ -33,6 +33,8 @@ class TranscribeApp:
         self.event_queue = None
 
         self.stopping = False
+        self._worker_exit_polls = 0
+        self._terminal_received = False
 
         self.view.set_start_command(
             self.start_transcription
@@ -56,7 +58,7 @@ class TranscribeApp:
     # =========================================
 
     def start_transcription(self):
-        if self._is_running():
+        if self.worker_process is not None:
             return
 
         audio_paths = (
@@ -86,6 +88,8 @@ class TranscribeApp:
 
         self.stopping = False
 
+        self._worker_exit_polls = 0
+        self._terminal_received = False
         self.event_queue = (
             self.mp_context.Queue()
         )
@@ -98,6 +102,7 @@ class TranscribeApp:
             True
         )
 
+        self.view.reset_device_info()
         self.view.reset_progress_display()
 
         self.view.set_status(
@@ -124,6 +129,8 @@ class TranscribeApp:
                     audio_paths,
                     model_name,
                     language,
+                    self.view.get_device(),
+                    self.view.get_cpu_precision(),
                 ),
             )
         )
@@ -272,6 +279,14 @@ class TranscribeApp:
                         event
                     )
 
+                elif event_type == "backend_status":
+                    self.view.set_status(event[1])
+                    self.view.append_log(event[1])
+
+                elif event_type == "device_ready":
+                    self.view.set_device_info(event[1])
+                    self.view.append_log(str(event[1]))
+
                 elif (
                     event_type
                     == "model_loaded"
@@ -324,7 +339,8 @@ class TranscribeApp:
                     event_type
                     == "all_finished"
                 ):
-                    self._finish_transcription()
+                    self._terminal_received = True
+                    self._finish_transcription(event[1])
 
                     break
 
@@ -332,6 +348,7 @@ class TranscribeApp:
                     event_type
                     == "fatal_error"
                 ):
+                    self._terminal_received = True
                     self._handle_fatal_error(
                         event[1]
                     )
@@ -340,6 +357,15 @@ class TranscribeApp:
 
         except queue.Empty:
             pass
+
+        if not self._terminal_received and self.event_queue is not None and self.worker_process is not None and not self._is_running():
+            self._worker_exit_polls += 1
+            if self._worker_exit_polls >= 4:
+                self._handle_fatal_error(
+                    f"文字起こし処理が予期せず終了しました（終了コード: {self.worker_process.exitcode}）。"
+                    "小さいモデルまたはCPUを選び、保存済みの結果を確認してください。"
+                )
+                self._cleanup_worker()
 
     # =========================================
     # FFmpeg
@@ -640,40 +666,20 @@ class TranscribeApp:
     # Finish
     # =========================================
 
-    def _finish_transcription(self):
+    def _finish_transcription(self, error_count=0):
         self.view.stop_indeterminate_progress()
-
-        self.view.set_progress(
-            100
-        )
-
-        # 完了後の誤再実行防止
+        self.view.set_progress(100)
         self.view.clear_audio_files()
-
-        self.view.set_running(
-            False
-        )
-
-        self.view.set_status(
-            "すべての文字起こし"
-            "処理が完了しました。"
-        )
-
-        self.view.append_log(
-            "すべての処理が"
-            "完了しました。"
-        )
-
-        self.view.show_info(
-            "完了",
-            "文字起こし処理が"
-            "完了しました。",
-        )
-
-        self.view.schedule(
-            100,
-            self._cleanup_finished_worker,
-        )
+        self.view.set_stopping()
+        message = (f"処理終了: {error_count}件のファイルでエラーが発生しました。ログを確認してください。"
+                   if error_count else "すべての文字起こし処理が完了しました。")
+        self.view.set_status(message)
+        self.view.append_log(message)
+        if error_count:
+            self.view.show_warning("一部の処理に失敗", message)
+        else:
+            self.view.show_info("完了", message)
+        self.view.schedule(100, self._cleanup_finished_worker)
 
     # =========================================
     # Fatal error
@@ -689,9 +695,7 @@ class TranscribeApp:
             0
         )
 
-        self.view.set_running(
-            False
-        )
+        self.view.set_stopping()
 
         self.view.set_status(
             "エラーが発生しました。"
@@ -739,6 +743,7 @@ class TranscribeApp:
             return
 
         self._cleanup_worker()
+        self.view.set_running(False)
 
     def _cleanup_worker(self):
         if (

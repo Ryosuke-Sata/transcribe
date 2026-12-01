@@ -2,7 +2,7 @@ name: Windows build and release
 
 on:
   push:
-    branches: [main, develop]
+    branches: [main, develop, 'feature/**']
     tags: ['v*']
   pull_request:
     branches: [main, develop]
@@ -17,10 +17,20 @@ concurrency:
 
 jobs:
   build:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [cpu, cuda]
     runs-on: windows-2025
     timeout-minutes: 60
     outputs:
       version: ${{ steps.version.outputs.version }}
+    env:
+      TRANSCRIBE_BUILD_VARIANT: ${{ matrix.variant }}
+      HF_HUB_DISABLE_XET: '1'
+      HF_HUB_DISABLE_TELEMETRY: '1'
+      HF_HUB_DISABLE_SYMLINKS_WARNING: '1'
+      PYTHONUTF8: '1'
     defaults:
       run:
         shell: pwsh
@@ -37,6 +47,11 @@ jobs:
           cache-dependency-path: |
             requirements.txt
             requirements-build.txt
+            requirements-cuda.txt
+
+      - name: Set runtime cache directory
+        run: |
+          "TRANSCRIBE_DATA_DIR=$(Join-Path $env:RUNNER_TEMP 'transcribe-data')" >> $env:GITHUB_ENV
 
       - name: Determine archive version
         id: version
@@ -54,18 +69,18 @@ jobs:
           }
           "version=$version" >> $env:GITHUB_OUTPUT
 
-      - name: Install dependencies (CPU PyTorch)
+      - name: Install pinned dependencies in the isolated matrix environment
         run: |
-          python -m pip install --upgrade pip setuptools wheel
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
-          python -m pip install torch --index-url https://download.pytorch.org/whl/cpu
-          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip install -r requirements.txt -r requirements-build.txt
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($env:TRANSCRIBE_BUILD_VARIANT -eq 'cuda') {
+            python -m pip install -r requirements-cuda.txt
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
           python -m pip check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Prepare FFmpeg for tests only
+      - name: Prepare FFmpeg for regression fixtures only
         run: |
           if (-not (Get-Command ffmpeg -ErrorAction SilentlyContinue)) {
             choco install ffmpeg --yes --no-progress
@@ -80,41 +95,76 @@ jobs:
           python -m unittest discover -s tests -v
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
+      - name: Prepare real speech and pinned tiny model
+        run: |
+          New-Item -ItemType Directory -Force validation-output | Out-Null
+          python scripts/fetch_smoke_audio.py validation-output/jfk.wav
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python transcribe.py --smoke-test validation-output/source.json --audio validation-output/jfk.wav --device cpu
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Build Windows application
         run: |
           python -m PyInstaller --clean --noconfirm transcribe.spec
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python -c "from pathlib import Path; from scripts.package_release import verify_runtime; import os; verify_runtime(Path('dist/Transcribe'), os.environ['TRANSCRIBE_BUILD_VARIANT'])"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Check packaged application startup
+      - name: Run actual frozen inference offline on the CPU
+        env:
+          TRANSCRIBE_TEST_BLOCK_NETWORK: '1'
         run: |
-          $report = Join-Path $env:RUNNER_TEMP 'transcribe-smoke.json'
           $exe = Join-Path $PWD 'dist/Transcribe/Transcribe.exe'
-          $process = Start-Process -FilePath $exe -ArgumentList @('--smoke-test', "`"$report`"") -WindowStyle Hidden -PassThru
-          if (-not $process.WaitForExit(60000)) {
-            Stop-Process -Id $process.Id -Force
-            throw 'Packaged application startup timed out.'
+          $audio = Join-Path $PWD 'validation-output/jfk.wav'
+          $scenarios = @(
+            @{ Name='cpu-fp32'; Device='cpu'; Precision='float32' },
+            @{ Name='cpu-int8'; Device='cpu'; Precision='int8' },
+            @{ Name='auto-fp32'; Device='auto'; Precision='float32' }
+          )
+          foreach ($scenario in $scenarios) {
+            $report = Join-Path $PWD ("validation-output/frozen-" + $scenario.Name + ".json")
+            $arguments = @('--smoke-test', ('"' + $report + '"'), '--audio', ('"' + $audio + '"'),
+                           '--device', $scenario.Device, '--cpu-precision', $scenario.Precision, '--offline')
+            $process = Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle Hidden -PassThru
+            if (-not $process.WaitForExit(600000)) {
+              Stop-Process -Id $process.Id -Force
+              throw 'Frozen inference timed out.'
+            }
+            if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $report)) {
+              throw 'Frozen inference failed.'
+            }
+            $result = Get-Content -LiteralPath $report -Raw | ConvertFrom-Json
+            if ($result.status -ne 'ok' -or $result.worker_alive -or $result.backend.device -ne 'cpu') {
+              throw 'Frozen CPU inference or worker cleanup failed.'
+            }
+            Get-Content -LiteralPath $report
           }
-          if ($process.ExitCode -ne 0 -or -not (Test-Path -LiteralPath $report)) {
-            throw 'Packaged application startup failed.'
-          }
-          Get-Content -LiteralPath $report
 
-      - name: Collect third-party licenses
+      - name: Collect actual bundled third-party licenses
         run: |
           python collect_licenses.py --strict
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
-      - name: Package ZIP and SHA-256
+      - name: Package variant ZIP and SHA-256
         env:
           ARCHIVE_VERSION: ${{ steps.version.outputs.version }}
         run: |
-          python scripts/package_release.py --version $env:ARCHIVE_VERSION
+          python scripts/package_release.py --version $env:ARCHIVE_VERSION --variant $env:TRANSCRIBE_BUILD_VARIANT
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Save validation reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: validation-${{ matrix.variant }}
+          path: validation-output/*.json
+          if-no-files-found: ignore
+          retention-days: 14
 
       - name: Save build artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: Transcribe-${{ steps.version.outputs.version }}-win-x64
+          name: Transcribe-${{ steps.version.outputs.version }}-win-x64-${{ matrix.variant }}
           path: release/*
           if-no-files-found: error
           compression-level: 0
@@ -130,10 +180,11 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          name: Transcribe-${{ needs.build.outputs.version }}-win-x64
+          pattern: Transcribe-*
+          merge-multiple: true
           path: release
 
-      - name: Publish GitHub Release
+      - name: Publish both variants in one GitHub Release
         env:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
@@ -141,6 +192,11 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          for variant in cpu cuda; do
+            test -s "release/Transcribe-${RELEASE_TAG}-win-x64-${variant}.zip"
+            test -s "release/Transcribe-${RELEASE_TAG}-win-x64-${variant}.zip.sha256"
+          done
+          (cd release && sha256sum --check *.sha256)
           flags=()
           if [[ "$RELEASE_TAG" == *-* ]]; then
             flags+=(--prerelease)

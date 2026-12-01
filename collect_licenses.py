@@ -1,8 +1,11 @@
 """Transcribe配布用の第三者ライセンス情報を収集する。"""
 
 import argparse
+import hashlib
+import json
 import importlib.metadata as metadata
 import platform
+import os
 import re
 import shutil
 import sys
@@ -21,7 +24,8 @@ from packaging.requirements import (
 
 # Transcribeの実行時依存関係
 ROOT_PACKAGES = (
-    "openai-whisper",
+    "faster-whisper",
+    "socksio",
 )
 
 # PyInstallerによる配布物に実際に含まれていることを
@@ -32,7 +36,12 @@ ROOT_PACKAGES = (
 ADDITIONAL_PACKAGES = (
     "setuptools",
     "pyinstaller",
-)
+    "psutil",
+) + (("nvidia-cublas-cu12", "nvidia-cudnn-cu12")
+     if os.environ.get("TRANSCRIBE_BUILD_VARIANT", "cpu") == "cuda" else ())
+
+# The frozen build excludes the unused PyAV decoder and native FFmpeg libraries.
+EXCLUDED_PACKAGES = {"av"}
 
 
 # ==========================================
@@ -126,7 +135,7 @@ def get_runtime_distributions():
     """
     実行時に必要なPython Distributionを取得する。
 
-    openai-whisperから依存関係を再帰的にたどる。
+    faster-whisperから配布する依存関係をたどる。
 
     test / dev / docsなどのextra依存は除外する。
 
@@ -151,6 +160,9 @@ def get_runtime_distributions():
                 package_name
             )
         )
+
+        if normalized_name in EXCLUDED_PACKAGES:
+            continue
 
         if (
             normalized_name
@@ -369,6 +381,29 @@ def copy_distribution_licenses(
         copied_count += 1
 
     return copied_count
+
+
+def copy_pinned_source_licenses(distribution):
+    """Recover licenses omitted from upstream wheels, with version/hash checks."""
+    manifest_path = Path(__file__).parent / "license_sources" / "manifest.json"
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    name = normalize_package_name(distribution.metadata["Name"])
+    entry = manifest.get(name)
+    if entry is None:
+        return 0
+    if distribution.version != entry["version"]:
+        raise RuntimeError(f"Review pinned upstream licenses for {name} {distribution.version}")
+    count = 0
+    root = Path(__file__).parent
+    for item in entry["files"]:
+        source = root / item["path"]
+        if hashlib.sha256(source.read_bytes()).hexdigest() != item["sha256"]:
+            raise RuntimeError(f"Upstream license SHA-256 mismatch: {source}")
+        target = OUTPUT_DIRECTORY / f"{name}-{distribution.version}" / "upstream" / source.relative_to(root / "license_sources" / name)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        count += 1
+    return count
 
 
 def copy_python_license():
@@ -686,13 +721,16 @@ def write_summary(
             "------",
             "",
             (
-                "FFmpeg is not included in the "
-                "Transcribe distribution archive."
+                "The external ffmpeg.exe is not bundled. "
+                "The build also excludes PyAV and its FFmpeg DLLs because "
+                "Transcribe passes PCM NumPy arrays using its external FFmpeg loader. "
+                "See _internal/BUNDLED_BACKEND_PATCH.txt for the av lazy-import patch. "
+                "Do not add PyAV native libraries without collecting their licenses."
             ),
             (
                 "When required, Transcribe downloads "
                 "an FFmpeg Windows x86_64 LGPL build "
-                "provided by BtbN/FFmpeg-Builds."
+                "provided by FFmpeg-Builds/FFmpeg-Builds."
             ),
             (
                 "The selected FFmpeg build is used as "
@@ -705,9 +743,8 @@ def write_summary(
                 "without GPL-only components."
             ),
             (
-                "BtbN/FFmpeg-Builds is a third-party "
-                "build provider and is not the author "
-                "of FFmpeg."
+                "FFmpeg-Builds is a third-party build provider, not the FFmpeg authors. "
+                "Its source and license terms remain applicable to the separate download."
             ),
             "",
         ]
@@ -831,6 +868,7 @@ def main():
             )
         )
 
+        copied_count += copy_pinned_source_licenses(distribution)
         if copied_count == 0:
             missing_licenses.append(name)
 

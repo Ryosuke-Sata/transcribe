@@ -1,0 +1,3 @@
+# Optional NVIDIA redistributables; install ONLY in the CUDA build environment.
+nvidia-cublas-cu12==12.8.4.1
+nvidia-cudnn-cu12==9.10.2.21

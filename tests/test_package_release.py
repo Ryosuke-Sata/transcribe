@@ -23,6 +23,7 @@ class PackageReleaseTests(unittest.TestCase):
         self.root = Path(self.temp.name)
         app = self.root / "dist" / "Transcribe"
         (app / "_internal").mkdir(parents=True)
+        (app / "_internal" / "build_variant.json").write_text('{"variant":"cpu"}', encoding="utf-8")
         (app / "Transcribe.exe").write_bytes(b"test executable")
         (app / "_internal" / "runtime.dll").write_bytes(b"test runtime")
         for name in ["LICENSE", "README.md", "THIRD_PARTY_NOTICES.txt"]:
@@ -62,6 +63,31 @@ class PackageReleaseTests(unittest.TestCase):
         (self.root / "dist" / "Transcribe" / "ffmpeg.exe").write_bytes(b"ffmpeg")
         with self.assertRaisesRegex(ValueError, "FFmpeg"):
             package.package_release("v1.1.0", self.root)
+
+    def test_cpu_rejects_cuda_dll(self):
+        (self.root / "dist/Transcribe/_internal/cublas64_12.dll").write_bytes(b"DLL")
+        with self.assertRaisesRegex(ValueError, "CPU archive contains CUDA"):
+            package.package_release("v1.2.0", self.root)
+
+    def test_cuda_requires_matching_marker_and_dlls(self):
+        with self.assertRaisesRegex(ValueError, "marker"):
+            package.package_release("v1.2.0", self.root, "cuda")
+        (self.root / "dist/Transcribe/_internal/build_variant.json").write_text(
+            '{"variant":"cuda"}', encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Missing CUDA"):
+            package.package_release("v1.2.0", self.root, "cuda")
+
+    def test_unreviewed_pyav_ffmpeg_libraries_are_rejected(self):
+        (self.root / "dist/Transcribe/_internal/avcodec-62.dll").write_bytes(b"libavcodec")
+        with self.assertRaisesRegex(ValueError, "redistribution licenses"):
+            package.package_release("v1.2.0", self.root)
+
+    def test_asset_size_limit_is_enforced(self):
+        with patch.object(package.subprocess, "run", return_value=types.SimpleNamespace(stdout="test==1")), \
+             patch.object(package, "MAX_ASSET_BYTES", 1):
+            with self.assertRaisesRegex(ValueError, "2 GiB"):
+                package.package_release("v1.2.0", self.root)
+        self.assertFalse(any((self.root / "release").glob("*.zip")))
 
     def test_version_validation(self):
         for version in ["v1.2.3", "v1.2.3-rc.1", "v1.2.3-beta.2", "dev-abcdef0"]:

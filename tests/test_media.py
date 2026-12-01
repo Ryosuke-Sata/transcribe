@@ -1,15 +1,13 @@
 """Video/audio extraction tests. Run: python -m unittest discover -s tests -v
 
-Whisper is stubbed when importing the loader; no model download is required.
+The audio loader does not import the inference engine or download a model.
 FFmpeg integration tests use generated fixtures in a temporary directory.
 """
-import importlib.util
 from pathlib import Path
 import shutil
 import subprocess
 import sys
 import tempfile
-import types
 import unittest
 from unittest.mock import patch
 
@@ -17,23 +15,7 @@ import numpy as np
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-whisper_stub = types.ModuleType("whisper")
-audio_stub = types.ModuleType("whisper.audio")
-audio_stub.SAMPLE_RATE = 16000
-audio_stub.HOP_LENGTH = 160
-observer_stub = types.ModuleType("whisper_observer")
-observer_stub.WhisperTranscribeObserver = object
-spec = importlib.util.spec_from_file_location(
-    "_media_test_transcriber", ROOT / "transcriber.py"
-)
-module = importlib.util.module_from_spec(spec)
-with patch.dict(sys.modules, {
-    "whisper": whisper_stub,
-    "whisper.audio": audio_stub,
-    "whisper_observer": observer_stub,
-}):
-    spec.loader.exec_module(module)
-WhisperTranscriber = module.WhisperTranscriber
+from transcriber import WhisperTranscriber
 
 
 @unittest.skipUnless(shutil.which("ffmpeg"), "FFmpeg is required")

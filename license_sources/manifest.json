@@ -1,0 +1,102 @@
+{
+  "ctranslate2": {
+    "version": "4.9.1",
+    "files": [
+      {
+        "path": "license_sources/ctranslate2/LICENSE",
+        "url": "https://raw.githubusercontent.com/OpenNMT/CTranslate2/v4.9.1/LICENSE",
+        "sha256": "54aa79d9fe3c09e67a16dcd95b9e88676405a6ec174efda31036983cf7672ecb"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/cpu_features_LICENSE",
+        "url": "https://raw.githubusercontent.com/google/cpu_features/8a494eb1e158ec2050e5f699a504fbc9b896a43b/LICENSE",
+        "sha256": "af272c1b4dd08dd61d43e001d3134119d03ca7a2b057a64f7355fdf27fbea3dd"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/cutlass_LICENSE",
+        "url": "https://raw.githubusercontent.com/NVIDIA/cutlass/bbe579a9e3beb6ea6626d9227ec32d0dae119a49/LICENSE.txt",
+        "sha256": "6fc6ad419e4d26571a14c7c4d26b65345865c20dd8686ddcf5e8673f54d3d233"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/cxxopts_LICENSE",
+        "url": "https://raw.githubusercontent.com/jarro2783/cxxopts/44380e5a44706ab7347f400698c703eb2a196202/LICENSE",
+        "sha256": "aa324fbe633a96546bebca975fbbab65caa175894bd00cfa13d7335e7363400c"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/ruy_LICENSE",
+        "url": "https://raw.githubusercontent.com/google/ruy/363f252289fb7a1fba1703d99196524698cb884d/LICENSE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/spdlog_LICENSE",
+        "url": "https://raw.githubusercontent.com/gabime/spdlog/76fb40d95455f249bd70824ecfcae7a8f0930fa3/LICENSE",
+        "sha256": "a7241a379cb98d37788f82c2fc2e484c3ae85dae881fd3406f0637644850926f"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/cccl_LICENSE",
+        "url": "https://raw.githubusercontent.com/NVIDIA/cccl/b5fe509fd11a925f90d6495176707cc1184eed9d/LICENSE",
+        "sha256": "01b767dcd7d36f42efb608076741cf83f154a995e198028cb698aadc3a43b63b"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/oneDNN_LICENSE",
+        "url": "https://raw.githubusercontent.com/uxlfoundation/oneDNN/v3.1.1/LICENSE",
+        "sha256": "dd12452e1ae11e3282271aa5895d8175296b83e936a027209f9399d26a407d0f"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/oneDNN_THIRD-PARTY-PROGRAMS",
+        "url": "https://raw.githubusercontent.com/uxlfoundation/oneDNN/v3.1.1/THIRD-PARTY-PROGRAMS",
+        "sha256": "9117585dfc6b5cd0fafc063312f28a86ec82eb97bf68316dcefcaaa7fc11428e"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/intel_openmp_third-party-programs",
+        "url": "https://files.pythonhosted.org/packages/79/69/05addedd727061b61a85b4fd989754edb628b5be1cd5d161727f98cf4d86/intel_openmp-2025.3.0-py2.py3-none-win_amd64.whl",
+        "sha256": "f8ce918fe7311ce279e68380a2e233f8a42b1cd3dda8f4c48d6de97a0255c1d7"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/intel_openmp_LICENSE",
+        "url": "https://files.pythonhosted.org/packages/79/69/05addedd727061b61a85b4fd989754edb628b5be1cd5d161727f98cf4d86/intel_openmp-2025.3.0-py2.py3-none-win_amd64.whl",
+        "sha256": "febfb69a5b058f55892dc7f341108a9ca29d50e9fe85723a57eebbb826436958"
+      },
+      {
+        "path": "license_sources/ctranslate2/vendor/intel_mkl_LICENSE",
+        "url": "https://files.pythonhosted.org/packages/75/0e/b863a60889643e21d5d8d6b619f913703257878979b1df22d344a56276d0/mkl-2025.3.0-py2.py3-none-win_amd64.whl",
+        "sha256": "7721633d0ddff43fae25ebfd405f8166a0ce730cbcec44f2f3ad9d5eb8ac9a6f"
+      }
+    ]
+  },
+  "flatbuffers": {
+    "version": "25.12.19",
+    "files": [
+      {
+        "path": "license_sources/flatbuffers/LICENSE",
+        "url": "https://raw.githubusercontent.com/google/flatbuffers/v25.12.19/LICENSE",
+        "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+      }
+    ]
+  },
+  "tokenizers": {
+    "version": "0.23.3",
+    "files": [
+      {
+        "path": "license_sources/tokenizers/LICENSE",
+        "url": "https://raw.githubusercontent.com/huggingface/tokenizers/v0.23.3/LICENSE",
+        "sha256": "c71d239df91726fc519c6eb72d318ec65820627232b2f796219e87dcf35d0ab4"
+      }
+    ]
+  },
+  "faster-whisper": {
+    "version": "1.2.1",
+    "files": [
+      {
+        "path": "license_sources/faster-whisper/Whisper_models_LICENSE",
+        "url": "https://raw.githubusercontent.com/openai/whisper/v20250625/LICENSE",
+        "sha256": "b5d65a59060e68c4ff940e1eddfa6f94b2d68fdf58ed7f4dd57721c997e35e9d"
+      },
+      {
+        "path": "license_sources/faster-whisper/Silero_VAD_LICENSE",
+        "url": "https://raw.githubusercontent.com/snakers4/silero-vad/v6.0/LICENSE",
+        "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b"
+      }
+    ]
+  }
+}

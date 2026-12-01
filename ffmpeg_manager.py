@@ -41,20 +41,8 @@ def get_ffmpeg_directory():
             "Windowsのみ対応しています。"
         )
 
-    local_app_data = os.environ.get(
-        "LOCALAPPDATA"
-    )
-
-    if not local_app_data:
-        raise RuntimeError(
-            "LOCALAPPDATAを取得できませんでした。"
-        )
-
-    return (
-        Path(local_app_data)
-        / "Transcribe"
-        / "ffmpeg"
-    )
+    from runtime_config import data_directory
+    return data_directory() / "ffmpeg"
 
 
 def get_ffmpeg_path():
@@ -124,6 +112,10 @@ def ensure_ffmpeg(
     # =====================================
     # 初回ダウンロード
     # =====================================
+
+    if any(os.environ.get(key, "").lower() in {"1", "true", "yes"}
+           for key in ("TRANSCRIBE_OFFLINE", "HF_HUB_OFFLINE")):
+        raise RuntimeError("オフライン用FFmpegが不足しています。一度オンラインで初期準備を行ってください。")
 
     if on_download_start is not None:
         on_download_start()

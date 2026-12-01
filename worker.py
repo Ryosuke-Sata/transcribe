@@ -1,411 +1,96 @@
-"""Whisper文字起こしを別Processで実行するWorker。"""
-
+"""Separate process for model initialization and sequential, flushed transcription."""
 import csv
 import os
+from pathlib import Path
 
 from ffmpeg_manager import ensure_ffmpeg
-from formatter import (
-    SentenceFormatter,
-    format_timestamp_range,
-)
-from transcriber import WhisperTranscriber
+from formatter import SentenceFormatter, format_timestamp_range
+from transcriber import WhisperTranscriber, describe_error
 
 
-def transcribe_worker(
-    event_queue,
-    audio_paths,
-    model_name,
-    language,
-):
-    """
-    複数ファイルを順番に文字起こしする。
-
-    各音声ファイルはWhisperへ1回だけ渡し、
-    Whisper内部で確定したsegmentを取得する。
-
-    segmentは一定文字数以下になるようにまとめ、
-    確定したまとまりを逐次保存する。
-    """
-
+def transcribe_worker(event_queue, audio_paths, model_name, language,
+                      device="auto", cpu_precision="float32"):
+    from runtime_config import block_network_for_validation
+    block_network_for_validation()
+    transcriber = None
+    errors = 0
     try:
-        # =====================================
-        # FFmpeg準備
-        # =====================================
-
-        event_queue.put(
-            (
-                "ffmpeg_checking",
-            )
+        event_queue.put(("ffmpeg_checking",))
+        ffmpeg_path, downloaded = ensure_ffmpeg(
+            on_download_start=lambda: event_queue.put(("ffmpeg_download_started",))
         )
-
-        def on_ffmpeg_download_start():
-            event_queue.put(
-                (
-                    "ffmpeg_download_started",
-                )
-            )
-
-        (
-            ffmpeg_path,
-            downloaded,
-        ) = ensure_ffmpeg(
-            on_download_start=(
-                on_ffmpeg_download_start
-            )
+        event_queue.put(("ffmpeg_ready", str(ffmpeg_path), downloaded, model_name))
+        transcriber = WhisperTranscriber(
+            device=device, cpu_precision=cpu_precision,
+            on_status=lambda text: event_queue.put(("backend_status", text)),
+            on_device=lambda info: event_queue.put(("device_ready", info)),
         )
-
-        event_queue.put(
-            (
-                "ffmpeg_ready",
-                str(ffmpeg_path),
-                downloaded,
-                model_name,
-            )
-        )
-
-        # =====================================
-        # Whisper
-        # =====================================
-
-        transcriber = WhisperTranscriber()
-
-        # =====================================
-        # Whisperモデル読み込み
-        # =====================================
-
-        transcriber.load_model(
-            model_name
-        )
-
-        event_queue.put(
-            (
-                "model_loaded",
-                model_name,
-            )
-        )
-
-        total_files = len(
-            audio_paths
-        )
-
-        # =====================================
-        # ファイルを順番に処理
-        # =====================================
-
-        for (
-            file_index,
-            audio_path,
-        ) in enumerate(
-            audio_paths,
-            start=1,
-        ):
+        transcriber.load_model(model_name)
+        event_queue.put(("model_loaded", model_name))
+        for file_index, audio_path in enumerate(audio_paths, start=1):
             try:
-                _transcribe_one_file(
-                    event_queue=event_queue,
-                    transcriber=transcriber,
-                    audio_path=audio_path,
-                    file_index=file_index,
-                    total_files=total_files,
-                    language=language,
-                )
-
+                _transcribe_one_file(event_queue, transcriber, audio_path,
+                                     file_index, len(audio_paths), language)
             except Exception as exc:
-                event_queue.put(
-                    (
-                        "file_error",
-                        file_index,
-                        total_files,
-                        audio_path,
-                        str(exc),
-                    )
-                )
-
-        # =====================================
-        # 全ファイル完了
-        # =====================================
-
-        event_queue.put(
-            (
-                "all_finished",
-            )
-        )
-
+                errors += 1
+                event_queue.put(("file_error", file_index, len(audio_paths),
+                                 audio_path, describe_error(exc)))
+        event_queue.put(("all_finished", errors))
     except Exception as exc:
-        event_queue.put(
-            (
-                "fatal_error",
-                str(exc),
-            )
-        )
+        event_queue.put(("fatal_error", describe_error(exc)))
+    finally:
+        if transcriber is not None:
+            transcriber.close()
 
 
-def _transcribe_one_file(
-    event_queue,
-    transcriber,
-    audio_path,
-    file_index,
-    total_files,
-    language,
-):
-    """
-    1つの音声ファイルをWhisperで連続的に処理する。
-    """
+def output_path_for(audio_path):
+    """Keep the original .txt convention; preserve earlier results on reruns."""
+    original = Path(os.path.splitext(audio_path)[0] + ".txt")
+    if not original.exists():
+        return original
+    number = 1
+    while True:
+        candidate = original.with_name(f"{original.stem}_{number}{original.suffix}")
+        if not candidate.exists():
+            return candidate
+        number += 1
 
-    # =====================================
-    # 音声読み込み
-    # =====================================
 
-    (
-        audio,
-        total_seconds,
-    ) = transcriber.load_audio(
-        audio_path
-    )
+def _transcribe_one_file(event_queue, transcriber, audio_path,
+                         file_index, total_files, language):
+    event_queue.put(("backend_status", f"音声を読み込んでいます: {Path(audio_path).name}"))
+    audio, total_seconds = transcriber.load_audio(audio_path)
+    output_path = output_path_for(audio_path)
+    formatter = SentenceFormatter(max_chars=100)
+    # Exclusive create prevents another process from overwriting an earlier transcript.
+    with output_path.open("x", encoding="utf-8", newline="") as output_file:
+        event_queue.put(("file_started", file_index, total_files, audio_path,
+                         str(output_path), total_seconds))
+        writer = csv.writer(output_file, lineterminator="\n", quoting=csv.QUOTE_MINIMAL)
 
-    # =====================================
-    # 保存先
-    # =====================================
-
-    output_path = (
-        os.path.splitext(
-            audio_path
-        )[0]
-        + ".txt"
-    )
-
-    event_queue.put(
-        (
-            "file_started",
-            file_index,
-            total_files,
-            audio_path,
-            output_path,
-            total_seconds,
-        )
-    )
-
-    # =====================================
-    # segment整形
-    #
-    # 複数segmentを100文字以下になる範囲でまとめる。
-    # =====================================
-
-    formatter = SentenceFormatter(
-        max_chars=100,
-    )
-
-    # Observer経由で何segment取得できたか
-    observed_segment_count = 0
-
-    # =====================================
-    # 出力ファイル
-    # =====================================
-
-    with open(
-        output_path,
-        "w",
-        encoding="utf-8",
-        newline="",
-    ) as output_file:
-
-        writer = csv.writer(
-            output_file,
-            lineterminator="\n",
-            quoting=csv.QUOTE_MINIMAL,
-        )
-
-        # =================================
-        # 確定したsegmentグループを保存
-        # =================================
-
-        def save_sentence(
-            sentence,
-        ):
-            timestamp = (
-                format_timestamp_range(
-                    sentence
-                )
-            )
-
-            # CSVとして正しく保存
-            writer.writerow(
-                [
-                    timestamp,
-                    sentence.text,
-                ]
-            )
-
-            # =================================
-            # 確定したまとまりごとに
-            # ディスクへ即座に反映する。
-            #
-            # 処理を途中停止しても、
-            # ここまで確定した結果は残る。
-            # =================================
-
+        def save_sentence(sentence):
+            timestamp = format_timestamp_range(sentence)
+            writer.writerow([timestamp, sentence.text])
             output_file.flush()
+            event_queue.put(("text_saved", file_index, total_files, audio_path,
+                             str(output_path), f"{timestamp}, {sentence.text}"))
 
-            # GUI表示用
-            display_line = (
-                f"{timestamp}, "
-                f"{sentence.text}"
-            )
+        def on_segments(segments):
+            for segment in segments:
+                for sentence in formatter.push_segment(segment):
+                    save_sentence(sentence)
 
-            event_queue.put(
-                (
-                    "text_saved",
-                    file_index,
-                    total_files,
-                    audio_path,
-                    output_path,
-                    display_line,
-                )
-            )
+        def on_progress(processed, total):
+            event_queue.put(("file_progress", file_index, total_files,
+                             audio_path, processed, total or total_seconds))
 
-        # =================================
-        # Whisper segment通知
-        # =================================
-
-        def on_segments(
-            new_segments,
-        ):
-            nonlocal observed_segment_count
-
-            observed_segment_count += len(
-                new_segments
-            )
-
-            for segment in new_segments:
-
-                completed_sentences = (
-                    formatter.push_segment(
-                        segment
-                    )
-                )
-
-                # 文字数条件によって
-                # 確定したまとまりだけ保存する。
-                for sentence in (
-                    completed_sentences
-                ):
-                    save_sentence(
-                        sentence
-                    )
-
-        # =================================
-        # Whisper進捗通知
-        # =================================
-
-        def on_progress(
-            processed_seconds,
-            detected_total_seconds,
-        ):
-            if (
-                detected_total_seconds
-                > 0
-            ):
-                progress_total = (
-                    detected_total_seconds
-                )
-
-            else:
-                progress_total = (
-                    total_seconds
-                )
-
-            event_queue.put(
-                (
-                    "file_progress",
-                    file_index,
-                    total_files,
-                    audio_path,
-                    processed_seconds,
-                    progress_total,
-                )
-            )
-
-        # =====================================
-        # 文字起こし
-        #
-        # 音声全体を1回だけWhisperへ渡す。
-        # =====================================
-
-        result = (
-            transcriber.transcribe_audio(
-                audio=audio,
-                language=language,
-                on_segments=on_segments,
-                on_progress=on_progress,
-            )
+        transcriber.transcribe_audio(
+            audio, language=language, on_segments=on_segments, on_progress=on_progress,
+            on_language=lambda code, confidence: event_queue.put((
+                "backend_status", f"認識言語: {code}（確信度 {confidence:.1%}）"
+            )),
         )
-
-        # =====================================
-        # Observerがsegmentを取得できなかった場合
-        #
-        # Whisper内部実装変更などへのfallback。
-        # =====================================
-
-        if (
-            observed_segment_count == 0
-            and result.get(
-                "segments"
-            )
-        ):
-            for segment in (
-                result["segments"]
-            ):
-
-                completed_sentences = (
-                    formatter.push_segment(
-                        segment
-                    )
-                )
-
-                for sentence in (
-                    completed_sentences
-                ):
-                    save_sentence(
-                        sentence
-                    )
-
-        # =====================================
-        # 音声終了時、
-        # 最後にバッファへ残っているsegment群を保存
-        # =====================================
-
-        for sentence in (
-            formatter.flush()
-        ):
-            save_sentence(
-                sentence
-            )
-
-    # =====================================
-    # 100%まで進捗更新
-    # =====================================
-
-    event_queue.put(
-        (
-            "file_progress",
-            file_index,
-            total_files,
-            audio_path,
-            total_seconds,
-            total_seconds,
-        )
-    )
-
-    # =====================================
-    # ファイル完了
-    # =====================================
-
-    event_queue.put(
-        (
-            "file_finished",
-            file_index,
-            total_files,
-            audio_path,
-            output_path,
-            total_seconds,
-        )
-    )
+        for sentence in formatter.flush():
+            save_sentence(sentence)
+    event_queue.put(("file_finished", file_index, total_files, audio_path,
+                     str(output_path), total_seconds))
