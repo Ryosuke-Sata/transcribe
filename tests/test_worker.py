@@ -14,7 +14,7 @@ from ui import TranscribeView
 import worker
 
 
-def blocking_worker(events, paths, model, language, device, precision):
+def blocking_worker(events, paths, model, language, device, precision, engine="faster-whisper"):
     events.put(("backend_status", "モデル初期化中"))
     while True:
         time.sleep(0.1)
@@ -99,6 +99,23 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(str(view.cpu_precision_combo.cget("state")), "disabled")
         view.device_var.set("CPU")
         view._update_device_controls()
+        self.assertEqual(str(view.cpu_precision_combo.cget("state")), "readonly")
+
+    def test_openai_selection_uses_fp32_and_locks_int8_while_preserving_faster_setting(self):
+        view = TranscribeView(self.root)
+        self.assertEqual(view.get_engine(), "faster-whisper")
+        view.cpu_precision_var.set("INT8（速度・メモリ効率を重視）")
+        view.engine_var.set("OpenAI Whisper")
+        view._update_device_controls()
+        self.assertEqual(view.get_engine(), "openai-whisper")
+        self.assertEqual(view.get_cpu_precision(), "float32")
+        self.assertEqual(str(view.cpu_precision_combo.cget("state")), "disabled")
+        view.set_running(True)
+        self.assertEqual(str(view.engine_combo.cget("state")), "disabled")
+        view.set_running(False)
+        view.engine_var.set("faster-whisper")
+        view._update_device_controls()
+        self.assertEqual(view.get_cpu_precision(), "int8")
         self.assertEqual(str(view.cpu_precision_combo.cget("state")), "readonly")
 
     def test_model_initialization_can_be_stopped_and_restarted(self):

@@ -17,8 +17,8 @@ sys.path.insert(0, str(vendor.resolve()))
 datas = [(str(marker), "."), (str(patch_notice), "."),
          ("scripts/prepare_backend.py", "build_sources")]
 binaries = []
-hiddenimports = []
-for package in ("faster_whisper", "ctranslate2", "onnxruntime", "tokenizers"):
+hiddenimports = ["tiktoken_ext.openai_public"]
+for package in ("faster_whisper", "ctranslate2", "onnxruntime", "tokenizers", "whisper"):
     package_data, package_bins, package_imports = collect_all(package)
     datas += package_data
     # The common CTranslate2 wheel itself includes cuDNN; use only the pinned
@@ -27,7 +27,7 @@ for package in ("faster_whisper", "ctranslate2", "onnxruntime", "tokenizers"):
                     if not Path(entry[0]).name.lower().startswith(("cudnn", "cublas", "cudart", "nvrtc"))]
     binaries += package_bins
     hiddenimports += package_imports
-for package in ("faster-whisper", "ctranslate2"):
+for package in ("faster-whisper", "ctranslate2", "openai-whisper"):
     datas += copy_metadata(package)
 if variant == "cuda":
     import importlib.metadata as metadata
@@ -45,7 +45,7 @@ if variant == "cuda":
 a = Analysis(
     ["transcribe.py"], pathex=[str(vendor.resolve())], binaries=binaries, datas=datas,
     hiddenimports=hiddenimports, hookspath=[], hooksconfig={},
-    runtime_hooks=[], excludes=["av", "whisper", "whisper_observer", "torch", "tiktoken"],
+    runtime_hooks=[], excludes=["av", "torchvision", "torchaudio", "tensorboard"],
     noarchive=False, optimize=0,
 )
 # Binary dependency scanning can discover the wheel's optional cuDNN again.

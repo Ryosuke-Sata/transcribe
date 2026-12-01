@@ -7,7 +7,7 @@ import time
 from pathlib import Path
 
 
-def run_smoke(report_path, audio_path, model="tiny", device="cpu", precision="float32"):
+def run_smoke(report_path, audio_path, model="tiny", device="cpu", precision="float32", engine="faster-whisper"):
     import tkinter as tk
     from app import TranscribeApp
     from worker import transcribe_worker
@@ -20,10 +20,10 @@ def run_smoke(report_path, audio_path, model="tiny", device="cpu", precision="fl
     context = multiprocessing.get_context("spawn")
     events = context.Queue()
     process = context.Process(target=transcribe_worker, args=(
-        events, [str(Path(audio_path).resolve())], model, None, device, precision,
+        events, [str(Path(audio_path).resolve())], model, None, device, precision, engine,
     ))
     report = {"network_connections_blocked": os.environ.get("TRANSCRIBE_TEST_BLOCK_NETWORK") == "1",
-              "status": "error", "events": [], "model": model,
+              "status": "error", "events": [], "model": model, "engine": engine,
               "requested_device": device, "requested_precision": precision}
     memory_peak = 0
     try:

@@ -9,7 +9,7 @@ from transcriber import WhisperTranscriber, describe_error
 
 
 def transcribe_worker(event_queue, audio_paths, model_name, language,
-                      device="auto", cpu_precision="float32"):
+                      device="auto", cpu_precision="float32", engine="faster-whisper"):
     from runtime_config import block_network_for_validation
     block_network_for_validation()
     transcriber = None
@@ -20,7 +20,14 @@ def transcribe_worker(event_queue, audio_paths, model_name, language,
             on_download_start=lambda: event_queue.put(("ffmpeg_download_started",))
         )
         event_queue.put(("ffmpeg_ready", str(ffmpeg_path), downloaded, model_name))
-        transcriber = WhisperTranscriber(
+        if engine == "openai-whisper":
+            from openai_backend import OpenAIWhisperTranscriber
+            backend = OpenAIWhisperTranscriber
+        elif engine == "faster-whisper":
+            backend = WhisperTranscriber
+        else:
+            raise ValueError("Unknown engine: " + engine)
+        transcriber = backend(
             device=device, cpu_precision=cpu_precision,
             on_status=lambda text: event_queue.put(("backend_status", text)),
             on_device=lambda info: event_queue.put(("device_ready", info)),
@@ -87,7 +94,8 @@ def _transcribe_one_file(event_queue, transcriber, audio_path,
         transcriber.transcribe_audio(
             audio, language=language, on_segments=on_segments, on_progress=on_progress,
             on_language=lambda code, confidence: event_queue.put((
-                "backend_status", f"認識言語: {code}（確信度 {confidence:.1%}）"
+                "backend_status", f"認識言語: {code}" +
+                (f"（確信度 {confidence:.1%}）" if confidence is not None else "")
             )),
         )
         for sentence in formatter.flush():

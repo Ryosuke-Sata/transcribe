@@ -17,6 +17,63 @@ CUDA_DLL_PATTERN = re.compile(r"^(?:cublas|cudnn|cudart|nvrtc|nvjitlink|cupti).*
 MAX_ASSET_BYTES = 2 * 1024 ** 3
 
 
+def write_archives(app, archive):
+    """Keep large GPU runtimes in ordinary ZIPs extracted into the same folder."""
+    files = sorted(p for p in app.rglob("*") if p.is_file())
+    # Use a conservative uncompressed budget, leaving ZIP headers ample room.
+    budget = int(MAX_ASSET_BYTES * 0.9)
+    if sum(p.stat().st_size for p in files) < budget:
+        groups = [files]
+    else:
+        core, runtime = [], []
+        for source in files:
+            relative = source.relative_to(app).as_posix().lower()
+            if relative.startswith(("_internal/torch/lib/", "_internal/nvidia/")) and source.suffix.lower() == ".dll":
+                runtime.append(source)
+            else:
+                core.append(source)
+        groups = [core]
+        sizes = [sum(p.stat().st_size for p in core)]
+        for source in sorted(runtime, key=lambda p: p.stat().st_size, reverse=True):
+            size = source.stat().st_size
+            index = next((i for i in range(1, len(groups)) if sizes[i] + size < budget), None)
+            if index is None:
+                groups.append([])
+                sizes.append(0)
+                index = len(groups) - 1
+            groups[index].append(source)
+            sizes[index] += size
+    archives = []
+    try:
+        for index, group in enumerate(groups):
+            target = archive if index == 0 else archive.with_name(archive.stem + f"-runtime-{index}.zip")
+            archives.append(target)
+            with zipfile.ZipFile(target, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
+                for source in group:
+                    bundle.write(source, source.relative_to(app).as_posix())
+            if target.stat().st_size >= MAX_ASSET_BYTES:
+                raise ValueError("Archive exceeds the 2 GiB release asset limit")
+            with zipfile.ZipFile(target) as bundle:
+                if bundle.testzip() is not None:
+                    raise ValueError("Corrupt archive member")
+            with target.open("rb") as stream:
+                digest = hashlib.file_digest(stream, "sha256").hexdigest()
+            target.with_suffix(".zip.sha256").write_text(f"{digest}  {target.name}\n", encoding="ascii")
+            print(f"Created {target}\nSHA-256 {digest}")
+        if len(archives) > 1:
+            instructions = archive.with_name(archive.stem + "-EXTRACT.txt")
+            instructions.write_text(
+                "Extract ALL ZIPs below into the SAME empty folder before starting Transcribe.exe.\n"
+                "Each ZIP is a normal ZIP archive. Do not concatenate the ZIPs.\n\n" +
+                "\n".join(p.name for p in archives) + "\n", encoding="utf-8")
+        return archives
+    except Exception:
+        for target in archives:
+            target.unlink(missing_ok=True)
+            target.with_suffix(".zip.sha256").unlink(missing_ok=True)
+        raise
+
+
 def verify_runtime(app, variant):
     marker = app / "_internal" / "build_variant.json"
     if not marker.is_file() or json.loads(marker.read_text(encoding="utf-8")).get("variant") != variant:
@@ -34,9 +91,6 @@ def verify_runtime(app, variant):
     # The optional PyAV decoder is excluded; external FFmpeg remains separate.
     if any(name.startswith(("avcodec", "avformat", "avutil", "avdevice", "avfilter", "swresample", "swscale")) and name.endswith(".dll") for name in names):
         raise ValueError("Unexpected PyAV/FFmpeg DLL; review its redistribution licenses")
-    for old in ("torch", "whisper", "tiktoken"):
-        if (app / "_internal" / old).exists():
-            raise ValueError(f"Obsolete runtime bundled: {old}")
 
 
 def package_release(version, root=Path("."), variant="cpu", app_directory=None):
@@ -65,13 +119,7 @@ def package_release(version, root=Path("."), variant="cpu", app_directory=None):
     output = root / "release"
     output.mkdir(exist_ok=True)
     archive = output / f"Transcribe-{version}-win-x64-{variant}.zip"
-    with zipfile.ZipFile(archive, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=6) as bundle:
-        for source in sorted(app.rglob("*")):
-            if source.is_file():
-                bundle.write(source, source.relative_to(app).as_posix())
-    if archive.stat().st_size >= MAX_ASSET_BYTES:
-        archive.unlink()
-        raise ValueError("Archive exceeds the 2 GiB release asset limit")
+    write_archives(app, archive)
     with zipfile.ZipFile(archive) as bundle:
         bad_file = bundle.testzip()
         if bad_file is not None:
@@ -79,10 +127,6 @@ def package_release(version, root=Path("."), variant="cpu", app_directory=None):
         for source in required:
             if source.name not in bundle.namelist():
                 raise ValueError(f"Missing archive member: {source.name}")
-    with archive.open("rb") as stream:
-        digest = hashlib.file_digest(stream, "sha256").hexdigest()
-    archive.with_suffix(".zip.sha256").write_text(f"{digest}  {archive.name}\n", encoding="ascii")
-    print(f"Created {archive}\nSHA-256 {digest}")
     return archive
 
 

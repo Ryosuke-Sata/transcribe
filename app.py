@@ -131,6 +131,7 @@ class TranscribeApp:
                     language,
                     self.view.get_device(),
                     self.view.get_cpu_precision(),
+                    self.view.get_engine(),
                 ),
             )
         )

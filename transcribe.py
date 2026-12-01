@@ -11,6 +11,7 @@ def main():
     parser.add_argument("--model", default="tiny")
     parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="cpu")
     parser.add_argument("--cpu-precision", choices=("float32", "int8"), default="float32")
+    parser.add_argument("--engine", choices=("faster-whisper", "openai-whisper"), default="faster-whisper")
     parser.add_argument("--offline", action="store_true")
     args = parser.parse_args()
     if args.smoke_test:
@@ -20,7 +21,7 @@ def main():
             os.environ["TRANSCRIBE_OFFLINE"] = "1"
             os.environ["HF_HUB_OFFLINE"] = "1"
         from smoke_test import run_smoke
-        run_smoke(args.smoke_test, args.audio, args.model, args.device, args.cpu_precision)
+        run_smoke(args.smoke_test, args.audio, args.model, args.device, args.cpu_precision, args.engine)
         return
     import tkinter as tk
     from app import TranscribeApp

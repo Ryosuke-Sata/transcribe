@@ -25,6 +25,7 @@ from packaging.requirements import (
 # Transcribeの実行時依存関係
 ROOT_PACKAGES = (
     "faster-whisper",
+    "openai-whisper",
     "socksio",
 )
 
@@ -391,11 +392,13 @@ def copy_pinned_source_licenses(distribution):
     entry = manifest.get(name)
     if entry is None:
         return 0
-    if distribution.version != entry["version"]:
+    if distribution.version not in entry.get("versions", [entry["version"]]):
         raise RuntimeError(f"Review pinned upstream licenses for {name} {distribution.version}")
     count = 0
     root = Path(__file__).parent
     for item in entry["files"]:
+        if item.get("variant", os.environ.get("TRANSCRIBE_BUILD_VARIANT", "cpu")) != os.environ.get("TRANSCRIBE_BUILD_VARIANT", "cpu"):
+            continue
         source = root / item["path"]
         if hashlib.sha256(source.read_bytes()).hexdigest() != item["sha256"]:
             raise RuntimeError(f"Upstream license SHA-256 mismatch: {source}")

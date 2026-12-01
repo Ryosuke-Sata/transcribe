@@ -40,7 +40,7 @@ class BuildContractTests(unittest.TestCase):
     def test_upstream_license_hashes_are_verified(self):
         manifest = json.loads((ROOT / "license_sources/manifest.json").read_text(encoding="utf-8"))
         for name, entry in manifest.items():
-            self.assertEqual(metadata.version(name), entry["version"])
+            self.assertIn(metadata.version(name), entry.get("versions", [entry["version"]]))
             self.assertTrue(entry["files"])
             for item in entry["files"]:
                 with self.subTest(package=name, file=item["path"]):
@@ -56,4 +56,5 @@ class BuildContractTests(unittest.TestCase):
         self.assertIn("faster-whisper", names)
         self.assertNotIn("av", names)
         self.assertNotIn("nvidia-cublas-cu12", names)
-        self.assertNotIn("torch", names)
+        self.assertIn("torch", names)
+        self.assertIn("openai-whisper", names)

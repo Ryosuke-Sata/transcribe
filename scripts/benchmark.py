@@ -41,7 +41,7 @@ def device_memory_sampler(device):
         return lambda: None, lambda: None
 
 
-def measure(audio_path, model, device, precision, repeats, condition):
+def measure(audio_path, model, device, precision, repeats, condition, engine="faster-whisper"):
     import psutil
     from ffmpeg_manager import ensure_ffmpeg
     ffmpeg_path, _ = ensure_ffmpeg()
@@ -61,7 +61,12 @@ def measure(audio_path, model, device, precision, repeats, condition):
     sampler = threading.Thread(target=sample, daemon=True)
     sampler.start()
     backend_info = []
-    backend = WhisperTranscriber(device, precision, on_device=backend_info.append)
+    if engine == "openai-whisper":
+        from openai_backend import OpenAIWhisperTranscriber
+        backend_type = OpenAIWhisperTranscriber
+    else:
+        backend_type = WhisperTranscriber
+    backend = backend_type(device, precision, on_device=backend_info.append)
     total_started = time.perf_counter()
     report = {"audio_file": Path(audio_path).name, "ffmpeg_version": ffmpeg_version, "condition": condition,
               "system": platform.platform(), "processor": platform.processor(),
@@ -72,6 +77,10 @@ def measure(audio_path, model, device, precision, repeats, condition):
                          "condition_on_previous_text": True, "vad_filter": False,
                          "word_timestamps": False, "batched": False},
               "notes": "Offline cached models. Initialization includes CUDA kernel probe. RSS covers this process. VRAM is optional NVML whole-device usage, including display/other applications; not process allocation."}
+    if engine == "openai-whisper":
+        report["decode"] = {"implementation": "OpenAI Whisper 20250625 Python API defaults",
+                                    "fp16": device == "cuda", "condition_on_previous_text": True,
+                                    "word_timestamps": False, "task": "transcribe"}
     try:
         started = time.perf_counter()
         backend.load_model(model)
@@ -115,6 +124,7 @@ def main():
     parser.add_argument("--model", choices=("tiny", "base", "small", "medium", "large"), default="small")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
     parser.add_argument("--cpu-precision", choices=("float32", "int8"), default="float32")
+    parser.add_argument("--engine", choices=("faster-whisper", "openai-whisper"), default="faster-whisper")
     parser.add_argument("--repeats", type=int, default=3)
     parser.add_argument("--condition", required=True, help="Machine/power/thermal/test-audio conditions")
     parser.add_argument("--compare", help="Previous JSON report to create a transcript diff")
@@ -124,7 +134,7 @@ def main():
     os.environ["TRANSCRIBE_OFFLINE"] = "1"
     os.environ["HF_HUB_OFFLINE"] = "1"
     report = measure(args.audio, args.model, args.device, args.cpu_precision,
-                     args.repeats, args.condition)
+                     args.repeats, args.condition, args.engine)
     if args.compare:
         previous = json.loads(Path(args.compare).read_text(encoding="utf-8"))
         before = previous["runs"][0]["transcript"]

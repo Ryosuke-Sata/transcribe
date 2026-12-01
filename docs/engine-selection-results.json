@@ -1,0 +1,295 @@
+{
+  "date": "2026-12-02",
+  "unit_tests": {
+    "count": 76,
+    "status": "passed"
+  },
+  "frozen_scenarios": [
+    {
+      "build": "cpu",
+      "engine": "faster-whisper",
+      "requested_device": "auto",
+      "requested_precision": "float32",
+      "actual_device": "cpu",
+      "actual_precision": "float32",
+      "status": "ok",
+      "offline_network_blocked": true,
+      "worker_exitcode": 0
+    },
+    {
+      "build": "cpu",
+      "engine": "faster-whisper",
+      "requested_device": "auto",
+      "requested_precision": "int8",
+      "actual_device": "cpu",
+      "actual_precision": "int8_float32",
+      "status": "ok",
+      "offline_network_blocked": true,
+      "worker_exitcode": 0
+    },
+    {
+      "build": "cpu",
+      "engine": "openai-whisper",
+      "requested_device": "auto",
+      "requested_precision": "float32",
+      "actual_device": "cpu",
+      "actual_precision": "float32",
+      "status": "ok",
+      "offline_network_blocked": true,
+      "worker_exitcode": 0
+    },
+    {
+      "build": "cpu",
+      "engine": "openai-whisper",
+      "requested_device": "auto",
+      "requested_precision": "int8",
+      "actual_device": "cpu",
+      "actual_precision": "float32",
+      "status": "ok",
+      "offline_network_blocked": true,
+      "worker_exitcode": 0
+    },
+    {
+      "build": "cuda",
+      "engine": "faster-whisper",
+      "requested_device": "auto",
+      "requested_precision": "float32",
+      "actual_device": "cuda",
+      "actual_precision": "float16",
+      "status": "ok",
+      "offline_network_blocked": true,
+      "worker_exitcode": 0
+    },
+    {
+      "build": "cuda",
+      "engine": "faster-whisper",
+      "requested_device": "cpu",
+      "requested_precision": "float32",
+      "actual_device": "cpu",
+      "actual_precision": "float32",
+      "status": "ok",
+      "offline_network_blocked": true,
+      "worker_exitcode": 0
+    },
+    {
+      "build": "cuda",
+      "engine": "faster-whisper",
+      "requested_device": "cuda",
+      "requested_precision": "float32",
+      "actual_device": "cuda",
+      "actual_precision": "float16",
+      "status": "ok",
+      "offline_network_blocked": true,
+      "worker_exitcode": 0
+    },
+    {
+      "build": "cuda",
+      "engine": "openai-whisper",
+      "requested_device": "auto",
+      "requested_precision": "float32",
+      "actual_device": "cuda",
+      "actual_precision": "float16",
+      "status": "ok",
+      "offline_network_blocked": true,
+      "worker_exitcode": 0
+    },
+    {
+      "build": "cuda",
+      "engine": "openai-whisper",
+      "requested_device": "cpu",
+      "requested_precision": "float32",
+      "actual_device": "cpu",
+      "actual_precision": "float32",
+      "status": "ok",
+      "offline_network_blocked": true,
+      "worker_exitcode": 0
+    },
+    {
+      "build": "cuda",
+      "engine": "openai-whisper",
+      "requested_device": "cuda",
+      "requested_precision": "float32",
+      "actual_device": "cuda",
+      "actual_precision": "float16",
+      "status": "ok",
+      "offline_network_blocked": true,
+      "worker_exitcode": 0
+    }
+  ],
+  "source_inference": [
+    {
+      "status": "ok",
+      "model": "tiny",
+      "engine": "openai-whisper",
+      "backend": {
+        "variant": "cuda",
+        "engine": "OpenAI Whisper",
+        "engine_version": "20250625",
+        "torch_version": "2.11.0+cpu",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "float32",
+        "model": "tiny",
+        "requested_device": "cpu",
+        "requested_precision": "float32",
+        "model_revision": "tiny.pt",
+        "cpu_threads": 23
+      },
+      "worker_exitcode": 0,
+      "worker_alive": false
+    },
+    {
+      "status": "ok",
+      "model": "tiny",
+      "engine": "openai-whisper",
+      "backend": {
+        "variant": "cuda",
+        "engine": "OpenAI Whisper",
+        "engine_version": "20250625",
+        "torch_version": "2.11.0+cu128",
+        "device": "cuda",
+        "device_name": "NVIDIA GeForce RTX 5090",
+        "compute_type": "float16",
+        "model": "tiny",
+        "requested_device": "cuda",
+        "requested_precision": "float32",
+        "model_revision": "tiny.pt",
+        "cpu_threads": 23
+      },
+      "worker_exitcode": 0,
+      "worker_alive": false
+    },
+    {
+      "status": "ok",
+      "model": "large",
+      "engine": "openai-whisper",
+      "backend": {
+        "variant": "cuda",
+        "engine": "OpenAI Whisper",
+        "engine_version": "20250625",
+        "torch_version": "2.11.0+cu128",
+        "device": "cuda",
+        "device_name": "NVIDIA GeForce RTX 5090",
+        "compute_type": "float16",
+        "model": "large",
+        "requested_device": "cuda",
+        "requested_precision": "float32",
+        "model_revision": "large-v3.pt",
+        "cpu_threads": 23
+      },
+      "worker_exitcode": 0,
+      "worker_alive": false
+    },
+    {
+      "status": "ok",
+      "model": "tiny",
+      "engine": "faster-whisper",
+      "backend": {
+        "variant": "cuda",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cuda",
+        "device_name": "NVIDIA GeForce RTX 5090",
+        "compute_type": "float16",
+        "requested_device": "cuda",
+        "requested_precision": "float32",
+        "model": "tiny",
+        "model_revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "worker_exitcode": 0,
+      "worker_alive": false
+    }
+  ],
+  "stop_checks": [
+    {
+      "phase": "inference",
+      "device": "cpu",
+      "engine": "openai-whisper",
+      "status": "ok",
+      "worker_alive": false,
+      "worker_exitcode": -15,
+      "saved_bytes": 271
+    },
+    {
+      "phase": "inference",
+      "device": "cuda",
+      "engine": "openai-whisper",
+      "status": "ok",
+      "worker_alive": false,
+      "worker_exitcode": -15,
+      "saved_bytes": 289
+    },
+    {
+      "phase": "initialization",
+      "device": "cuda",
+      "engine": "openai-whisper",
+      "status": "ok",
+      "worker_alive": false,
+      "worker_exitcode": -15,
+      "saved_bytes": 0
+    }
+  ],
+  "limitations": [
+    "Japanese quality not established",
+    "16 GB laptop not tested",
+    "Long-form large model engine comparison not performed"
+  ],
+  "gui_media": {
+    "engine": "openai-whisper",
+    "status": "passed",
+    "inputs": [
+      "wav",
+      "mp4"
+    ],
+    "running_after_completion": false
+  },
+  "packages": [
+    {
+      "variant": "cpu",
+      "all_files_present_once": true,
+      "file_count": 3837,
+      "assets": [
+        {
+          "name": "Transcribe-dev-ad2f24d-win-x64-cpu.zip",
+          "bytes": 257071804,
+          "sha256": "ab5493ee18b8fc489624e671020b628385bff9ecf4de1ebc2156d005bad379d9"
+        }
+      ]
+    },
+    {
+      "variant": "cuda",
+      "all_files_present_once": true,
+      "file_count": 3873,
+      "assets": [
+        {
+          "name": "Transcribe-dev-ad2f24d-win-x64-cuda-runtime-1.zip",
+          "bytes": 1312616163,
+          "sha256": "862798e662426a621a81b76965630559d4f8ed110edd4713fcd0b9e1b446e255"
+        },
+        {
+          "name": "Transcribe-dev-ad2f24d-win-x64-cuda-runtime-2.zip",
+          "bytes": 1346200217,
+          "sha256": "df083a164f232d4a77012ca01f01f1f8ba35a28fa4ba99cbaa060a691df3b235"
+        },
+        {
+          "name": "Transcribe-dev-ad2f24d-win-x64-cuda-runtime-3.zip",
+          "bytes": 1223181986,
+          "sha256": "b355d9cb4340191eaa03a02707589346917e7ad712a433336f38110a6d2d2ad4"
+        },
+        {
+          "name": "Transcribe-dev-ad2f24d-win-x64-cuda-runtime-4.zip",
+          "bytes": 123467940,
+          "sha256": "af15cbc037da6defd9261b94db0cf804dc37ed7aa5b221504ad3acb05eebb7c7"
+        },
+        {
+          "name": "Transcribe-dev-ad2f24d-win-x64-cuda.zip",
+          "bytes": 171455130,
+          "sha256": "8f654f72466d83d22dd899a006bb0addd2a9437339f46caeab0fb585ba64eaa2"
+        }
+      ]
+    }
+  ]
+}

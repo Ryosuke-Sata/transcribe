@@ -48,6 +48,8 @@ jobs:
             requirements.txt
             requirements-build.txt
             requirements-cuda.txt
+            requirements-torch-cpu.txt
+            requirements-torch-cuda.txt
 
       - name: Set runtime cache directory
         run: |
@@ -77,6 +79,8 @@ jobs:
             python -m pip install -r requirements-cuda.txt
             if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           }
+          python -m pip install -r "requirements-torch-$($env:TRANSCRIBE_BUILD_VARIANT).txt"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python -m pip check
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
@@ -102,6 +106,8 @@ jobs:
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           python transcribe.py --smoke-test validation-output/source.json --audio validation-output/jfk.wav --device cpu
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          python transcribe.py --smoke-test validation-output/source-openai.json --audio validation-output/jfk.wav --device cpu --engine openai-whisper
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Build Windows application
         run: |
@@ -117,14 +123,17 @@ jobs:
           $exe = Join-Path $PWD 'dist/Transcribe/Transcribe.exe'
           $audio = Join-Path $PWD 'validation-output/jfk.wav'
           $scenarios = @(
-            @{ Name='cpu-fp32'; Device='cpu'; Precision='float32' },
-            @{ Name='cpu-int8'; Device='cpu'; Precision='int8' },
-            @{ Name='auto-fp32'; Device='auto'; Precision='float32' }
+            @{ Name='cpu-fp32'; Device='cpu'; Precision='float32'; Engine='faster-whisper' },
+            @{ Name='cpu-int8'; Device='cpu'; Precision='int8'; Engine='faster-whisper' },
+            @{ Name='auto-fp32'; Device='auto'; Precision='float32'; Engine='faster-whisper' },
+            @{ Name='openai-cpu'; Device='cpu'; Precision='float32'; Engine='openai-whisper' },
+            @{ Name='openai-auto'; Device='auto'; Precision='float32'; Engine='openai-whisper' }
           )
           foreach ($scenario in $scenarios) {
             $report = Join-Path $PWD ("validation-output/frozen-" + $scenario.Name + ".json")
             $arguments = @('--smoke-test', ('"' + $report + '"'), '--audio', ('"' + $audio + '"'),
-                           '--device', $scenario.Device, '--cpu-precision', $scenario.Precision, '--offline')
+                           '--device', $scenario.Device, '--cpu-precision', $scenario.Precision,
+                           '--engine', $scenario.Engine, '--offline')
             $process = Start-Process -FilePath $exe -ArgumentList $arguments -WindowStyle Hidden -PassThru
             if (-not $process.WaitForExit(600000)) {
               Stop-Process -Id $process.Id -Force

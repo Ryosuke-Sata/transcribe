@@ -11,12 +11,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from worker import transcribe_worker
 
 
-def check(audio, model, device, phase, report):
+def check(audio, model, device, phase, report, engine="faster-whisper"):
     context = multiprocessing.get_context("spawn")
     events = context.Queue()
     process = context.Process(target=transcribe_worker,
-        args=(events, [str(Path(audio).resolve())], model, None, device, "float32"))
-    result = {"phase": phase, "device": device, "status": "error"}
+        args=(events, [str(Path(audio).resolve())], model, None, device, "float32", engine))
+    result = {"phase": phase, "device": device, "engine": engine, "status": "error"}
     output = None
     stopped = False
     try:
@@ -34,7 +34,7 @@ def check(audio, model, device, phase, report):
             if event[0] == "file_started":
                 output = Path(event[4])
             ready = ((phase == "initialization" and event[0] == "backend_status"
-                      and event[1].startswith("モデル初期化:"))
+                      and event[1].startswith(("モデル初期化:", "OpenAI Whisperモデル初期化:")))
                      or (phase == "inference" and event[0] == "text_saved"))
             if ready:
                 if not process.is_alive():
@@ -67,6 +67,7 @@ if __name__ == "__main__":
     parser.add_argument("--report", required=True)
     parser.add_argument("--model", default="small")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
+    parser.add_argument("--engine", choices=("faster-whisper", "openai-whisper"), default="faster-whisper")
     parser.add_argument("--phase", choices=("initialization", "inference"), required=True)
     args = parser.parse_args()
-    check(args.audio, args.model, args.device, args.phase, args.report)
+    check(args.audio, args.model, args.device, args.phase, args.report, args.engine)

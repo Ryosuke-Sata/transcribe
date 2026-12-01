@@ -28,6 +28,7 @@ class TranscribeView:
     }
 
     DEVICES = {"自動": "auto", "CPU": "cpu", "NVIDIA GPU (CUDA)": "cuda"}
+    ENGINES = {"faster-whisper": "faster-whisper", "OpenAI Whisper": "openai-whisper"}
     CPU_PRECISIONS = {"FP32（数値精度を重視）": "float32", "INT8（速度・メモリ効率を重視）": "int8"}
 
     AUDIO_PATTERNS = "*.m4a *.mp3 *.wav *.flac *.aac *.ogg *.wma"
@@ -78,6 +79,7 @@ class TranscribeView:
         )
 
         self.device_var = tk.StringVar(value="自動")
+        self.engine_var = tk.StringVar(value="faster-whisper")
         self.cpu_precision_var = tk.StringVar(value=next(
             name for name, value in self.CPU_PRECISIONS.items() if value == DEFAULT_CPU_PRECISION
         ))
@@ -271,8 +273,18 @@ class TranscribeView:
             values=list(self.CPU_PRECISIONS), state="readonly", width=30
         )
         self.cpu_precision_combo.grid(row=1, column=3, padx=(10, 0), pady=(12, 0))
+        ttk.Label(settings_frame, text="推論エンジン:").grid(row=2, column=0, sticky="w", pady=(12, 0))
+        self.engine_combo = ttk.Combobox(
+            settings_frame, textvariable=self.engine_var, values=list(self.ENGINES),
+            state="readonly", width=20,
+        )
+        self.engine_combo.grid(row=2, column=1, padx=(10, 25), pady=(12, 0))
+        self.engine_combo.bind("<<ComboboxSelected>>", lambda event: self._update_device_controls())
+        ttk.Label(settings_frame, text="OpenAI: CPU=FP32 / CUDA=FP16").grid(
+            row=2, column=2, columnspan=2, sticky="w", pady=(12, 0)
+        )
         ttk.Label(settings_frame, textvariable=self.device_info_var, wraplength=790).grid(
-            row=2, column=0, columnspan=4, sticky="w", pady=(10, 0)
+            row=3, column=0, columnspan=4, sticky="w", pady=(10, 0)
         )
 
         # =====================================
@@ -691,23 +703,29 @@ class TranscribeView:
         return self.DEVICES[self.device_var.get()]
 
     def get_cpu_precision(self):
+        if self.get_engine() == "openai-whisper":
+            return "float32"
         return self.CPU_PRECISIONS[self.cpu_precision_var.get()]
+
+    def get_engine(self):
+        return self.ENGINES[self.engine_var.get()]
 
     def reset_device_info(self):
         self.device_info_var.set(
-            f"処理デバイス: 確認中（選択: {self.device_var.get()} / CPU設定: {self.get_cpu_precision()}）"
+            f"{self.engine_var.get()} / 処理デバイス: 確認中（選択: {self.device_var.get()} / CPU設定: {self.get_cpu_precision()}）"
         )
 
     def set_device_info(self, info):
         self.device_info_var.set(
             f"構成: {info['variant'].upper()} / 処理デバイス: {info['device_name']} / 計算精度: {info['compute_type']} / "
-            f"faster-whisper {info['engine_version']} / モデル: {info['model']}"
+            f"{info['engine']} {info['engine_version']} / モデル: {info['model']}"
         )
 
     def _update_device_controls(self):
+        self.engine_combo.configure(state="disabled" if self._running else "readonly")
         self.device_combo.configure(state="disabled" if self._running else "readonly")
         self.cpu_precision_combo.configure(
-            state="disabled" if self._running or self.get_device() == "cuda" else "readonly"
+            state="disabled" if self._running or self.get_device() == "cuda" or self.get_engine() == "openai-whisper" else "readonly"
         )
 
     def get_model(self):

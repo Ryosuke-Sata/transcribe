@@ -1,5 +1,6 @@
 """Release packaging regression tests; no build dependencies required."""
 import hashlib
+import os
 import importlib.util
 from pathlib import Path
 import tempfile
@@ -88,6 +89,30 @@ class PackageReleaseTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "2 GiB"):
                 package.package_release("v1.2.0", self.root)
         self.assertFalse(any((self.root / "release").glob("*.zip")))
+
+    def test_large_runtime_archives_extract_together_without_missing_files(self):
+        app = self.root / "dist/Transcribe"
+        library = app / "_internal/torch/lib"
+        library.mkdir(parents=True)
+        for name in ("first.dll", "second.dll", "third.dll"):
+            (library / name).write_bytes(os.urandom(15000))
+        archive = self.root / "bundle.zip"
+        with patch.object(package, "MAX_ASSET_BYTES", 22000):
+            archives = package.write_archives(app, archive)
+        self.assertGreater(len(archives), 1)
+        output = self.root / "extracted"
+        members = []
+        for item in archives:
+            self.assertLess(item.stat().st_size, 22000)
+            self.assertTrue(item.with_suffix(".zip.sha256").is_file())
+            with zipfile.ZipFile(item) as bundle:
+                members.extend(bundle.namelist())
+                bundle.extractall(output)
+        self.assertEqual(len(members), len(set(members)))
+        for source in app.rglob("*"):
+            if source.is_file():
+                self.assertEqual(source.read_bytes(), (output / source.relative_to(app)).read_bytes())
+        self.assertIn("runtime-1.zip", archive.with_name("bundle-EXTRACT.txt").read_text())
 
     def test_version_validation(self):
         for version in ["v1.2.3", "v1.2.3-rc.1", "v1.2.3-beta.2", "dev-abcdef0"]:

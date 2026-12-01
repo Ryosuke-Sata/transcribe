@@ -98,5 +98,27 @@
         "sha256": "2e63e9a38b6e8fc0c7bc37ce174caca1862870856c6daf5697cfb785e925520b"
       }
     ]
+  },
+  "torch": {
+    "version": "2.11.0",
+    "versions": [
+      "2.11.0",
+      "2.11.0+cpu",
+      "2.11.0+cu128"
+    ],
+    "files": [
+      {
+        "path": "license_sources/torch/LICENSE-CUDA-12.8.html",
+        "url": "https://docs.nvidia.com/cuda/archive/12.8.0/eula/index.html",
+        "sha256": "6722d4c310a2ec9ad869ede3371a648fe2cfc2baaf8e1ece2c35e1dccc05752c",
+        "variant": "cuda"
+      },
+      {
+        "path": "license_sources/torch/LICENSE-cuDNN-9.19.html",
+        "url": "https://docs.nvidia.com/deeplearning/cudnn/backend/v9.19.0/reference/eula.html",
+        "sha256": "a28ad049b0fc356d7d9f7f5fa81d38d482f966eef95e7d6a276bc5c12f36cf23",
+        "variant": "cuda"
+      }
+    ]
   }
 }
