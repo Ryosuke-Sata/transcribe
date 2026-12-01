@@ -93,7 +93,7 @@ Transcribe/
 
 Transcribeでは、FFmpeg本体を配布ZIPに含めていません。
 
-文字起こしを開始した際、Transcribe専用のFFmpegが存在しない場合は、BtbN/FFmpeg-BuildsからWindows x86_64向けのLGPL版FFmpegを自動的にダウンロードします。
+文字起こしを開始した際、Transcribe専用のFFmpegが存在しない場合は、FFmpeg-Builds/FFmpeg-BuildsからWindows x86_64向けのLGPL版FFmpegを自動的にダウンロードします。
 
 FFmpegは以下に保存されます。
 
@@ -220,13 +220,15 @@ Whisperが生成したsegmentを基準として、複数segmentを一定文字�
 
 音声・動画ファイルの音声読み込みにはFFmpegを使用します。
 
-TranscribeではFFmpegを配布ZIPへ直接同梱せず、必要になった際に以下のBtbN/FFmpeg-Buildsから取得します。
+TranscribeではFFmpegを配布ZIPへ直接同梱せず、必要になった際に以下のFFmpeg-Builds/FFmpeg-Buildsから取得します。
 
 - Windows x86_64
 - LGPL build
 - static build
 
-ダウンロードしたZIPのSHA-256は、同じBtbNリリースで公開されている `checksums.sha256` と照合してから使用します。
+配布元のGitHub APIからファイル一覧を取得し、Windows x64向けLGPL static版のうち、バージョン番号が最も新しいリリース版を選びます。ファイル名やバージョン番号は固定しません。GPL版・shared版・master開発版は選択しません。
+
+ダウンロードしたZIPのSHA-256は、同じリリースで公開されている `checksums.sha256` と照合してから使用します。
 
 Transcribeが取得したFFmpegは、Transcribe専用の保存領域に配置されます。
 
@@ -330,7 +332,7 @@ third_party_licenses/
 
 FFmpeg本体はTranscribeの配布ZIPには含まれていません。
 
-必要になった場合にBtbN/FFmpeg-BuildsからLGPL版を取得し、独立した実行ファイルとして使用します。
+必要になった場合にFFmpeg-Builds/FFmpeg-BuildsからLGPL版を取得し、独立した実行ファイルとして使用します。
 
 FFmpegはTranscribeとは別のライセンス条件に従います。
 
