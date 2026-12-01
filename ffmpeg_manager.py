@@ -1,7 +1,9 @@
 """Transcribe専用FFmpegの取得と管理を担当する。"""
 
 import hashlib
+import json
 import os
+import re
 import shutil
 import subprocess
 import tempfile
@@ -10,22 +12,14 @@ import zipfile
 from pathlib import Path
 
 
-FFMPEG_ARCHIVE_NAME = (
-    "ffmpeg-n9.0-latest-win64-lgpl-9.0.zip"
+FFMPEG_RELEASE_URL = (
+    "https://api.github.com/repos/"
+    "FFmpeg-Builds/FFmpeg-Builds/releases/tags/latest"
 )
 
-FFMPEG_DOWNLOAD_URL = (
-    "https://github.com/"
-    "BtbN/FFmpeg-Builds/"
-    "releases/download/latest/"
-    f"{FFMPEG_ARCHIVE_NAME}"
-)
-
-FFMPEG_CHECKSUMS_URL = (
-    "https://github.com/"
-    "BtbN/FFmpeg-Builds/"
-    "releases/download/latest/"
-    "checksums.sha256"
+# Windows x64 / LGPL / staticのリリース版のみ対象にする。
+FFMPEG_ARCHIVE_PATTERN = re.compile(
+    r"ffmpeg-n(\d+(?:\.\d+)+)-latest-win64-lgpl-\1\.zip"
 )
 
 USER_AGENT = (
@@ -83,7 +77,7 @@ def ensure_ffmpeg(
     既に専用FFmpegが存在して正常に動作する場合は、
     そのまま使用する。
 
-    存在しない場合はBtbNからLGPL版を取得する。
+    存在しない場合は配布元からLGPL版を取得する。
 
     Windows全体のPATHは変更せず、
     現在のWorkerプロセス内だけPATHを変更する。
@@ -179,10 +173,13 @@ def _download_and_install_ffmpeg(
     destination,
 ):
     """
-    BtbNからFFmpegのZIPを取得し、
+    配布元からFFmpegのZIPを取得し、
     SHA-256を確認したうえで
     ffmpeg.exeだけを保存する。
     """
+
+    archive_asset, checksum_asset = _get_ffmpeg_release_assets()
+    archive_name = archive_asset["name"]
 
     with tempfile.TemporaryDirectory() as temp_dir:
         temp_directory = Path(
@@ -191,7 +188,7 @@ def _download_and_install_ffmpeg(
 
         archive_path = (
             temp_directory
-            / FFMPEG_ARCHIVE_NAME
+            / archive_name
         )
 
         # =================================
@@ -199,7 +196,10 @@ def _download_and_install_ffmpeg(
         # =================================
 
         expected_sha256 = (
-            _get_expected_sha256()
+            _get_expected_sha256(
+                archive_name,
+                checksum_asset["browser_download_url"],
+            )
         )
 
         # =================================
@@ -207,7 +207,7 @@ def _download_and_install_ffmpeg(
         # =================================
 
         _download_file(
-            FFMPEG_DOWNLOAD_URL,
+            archive_asset["browser_download_url"],
             archive_path,
         )
 
@@ -228,6 +228,8 @@ def _download_and_install_ffmpeg(
             raise RuntimeError(
                 "FFmpegダウンロードファイルの"
                 "SHA-256が一致しません。"
+                "\n"
+                f"対象: {archive_name}"
                 "\n"
                 "安全のためインストールを"
                 "中止しました。"
@@ -297,14 +299,67 @@ def _download_and_install_ffmpeg(
                     pass
 
 
-def _get_expected_sha256():
+def _select_ffmpeg_release_assets(release):
+    """同一リリースから最新のWindows x64 LGPL static版とチェックサムを選ぶ。"""
+    candidates = []
+    checksum_asset = None
+    for asset in release.get("assets", []):
+        name = asset.get("name", "")
+        if not asset.get("browser_download_url"):
+            continue
+        if name == "checksums.sha256":
+            checksum_asset = asset
+        match = FFMPEG_ARCHIVE_PATTERN.fullmatch(name)
+        if match:
+            version = tuple(int(part) for part in match[1].split("."))
+            candidates.append((version, asset))
+
+    if not candidates:
+        raise RuntimeError(
+            "FFmpegの配布一覧にWindows x64向けLGPL static版の"
+            "リリースファイルが見つかりませんでした。"
+        )
+    archive_asset = max(candidates, key=lambda item: item[0])[1]
+    if checksum_asset is None:
+        raise RuntimeError(
+            "FFmpegの配布一覧にchecksums.sha256が見つかりませんでした。"
+            "\n"
+            f"対象: {archive_asset['name']}"
+        )
+    return archive_asset, checksum_asset
+
+
+def _get_ffmpeg_release_assets():
+    """配布元のGitHub APIから配布ファイル一覧を取得する。"""
+    request = urllib.request.Request(
+        FFMPEG_RELEASE_URL,
+        headers={
+            "User-Agent": USER_AGENT,
+            "Accept": "application/vnd.github+json",
+        },
+    )
+    try:
+        with urllib.request.urlopen(request, timeout=30) as response:
+            release = json.load(response)
+        return _select_ffmpeg_release_assets(release)
+    except RuntimeError:
+        raise
+    except Exception as exc:
+        raise RuntimeError(
+            "FFmpegの配布ファイル一覧を取得できませんでした。"
+            "\n"
+            f"{exc}"
+        ) from exc
+
+
+def _get_expected_sha256(archive_name, checksums_url):
     """
-    BtbNが公開しているchecksums.sha256から
+    配布元が公開しているchecksums.sha256から
     対象ZIPのSHA-256を取得する。
     """
 
     request = urllib.request.Request(
-        FFMPEG_CHECKSUMS_URL,
+        checksums_url,
         headers={
             "User-Agent": USER_AGENT,
         },
@@ -345,17 +400,26 @@ def _get_expected_sha256():
         filename = (
             parts[-1]
             .lstrip("*")
+            .removeprefix("./")
         )
 
         if (
             filename
-            == FFMPEG_ARCHIVE_NAME
+            == archive_name
         ):
+            if not re.fullmatch(r"[0-9a-fA-F]{64}", checksum):
+                raise RuntimeError(
+                    "FFmpegのSHA-256情報の形式が不正です。"
+                    "\n"
+                    f"対象: {archive_name}"
+                )
             return checksum
 
     raise RuntimeError(
         "FFmpegのSHA-256情報が"
         "見つかりませんでした。"
+        "\n"
+        f"対象: {archive_name}"
     )
 
 
