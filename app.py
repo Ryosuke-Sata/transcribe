@@ -3,9 +3,12 @@
 import multiprocessing
 import os
 import queue
+import threading
 
 from ui import TranscribeView
 from worker import transcribe_worker
+from gpu_runtime import enable_gpu, gpu_available, runtime_ready
+from user_settings import save_settings
 
 
 class TranscribeApp:
@@ -33,6 +36,10 @@ class TranscribeApp:
         self.event_queue = None
 
         self.stopping = False
+        self._worker_exit_polls = 0
+        self._terminal_received = False
+        self._gpu_busy = False
+        self._gpu_events = queue.Queue()
 
         self.view.set_start_command(
             self.start_transcription
@@ -41,6 +48,7 @@ class TranscribeApp:
         self.view.set_stop_command(
             self.stop_transcription
         )
+        self.view.set_gpu_enable_command(self.enable_gpu)
 
         self.view.set_close_command(
             self.close_application
@@ -50,13 +58,14 @@ class TranscribeApp:
             100,
             self._process_events,
         )
+        threading.Thread(target=self._probe_gpu, daemon=True).start()
 
     # =========================================
     # Start
     # =========================================
 
     def start_transcription(self):
-        if self._is_running():
+        if self.worker_process is not None or self._gpu_busy:
             return
 
         audio_paths = (
@@ -86,6 +95,8 @@ class TranscribeApp:
 
         self.stopping = False
 
+        self._worker_exit_polls = 0
+        self._terminal_received = False
         self.event_queue = (
             self.mp_context.Queue()
         )
@@ -98,6 +109,7 @@ class TranscribeApp:
             True
         )
 
+        self.view.reset_device_info()
         self.view.reset_progress_display()
 
         self.view.set_status(
@@ -124,6 +136,8 @@ class TranscribeApp:
                     audio_paths,
                     model_name,
                     language,
+                    self.view.get_device(),
+                    self.view.get_cpu_precision(),
                 ),
             )
         )
@@ -229,6 +243,7 @@ class TranscribeApp:
     # =========================================
 
     def _process_events(self):
+        self._read_gpu_events()
         if not self.stopping:
             self._read_worker_events()
 
@@ -236,6 +251,57 @@ class TranscribeApp:
             100,
             self._process_events,
         )
+
+    def _probe_gpu(self):
+        try:
+            available = gpu_available()
+            ready = runtime_ready() if available else False
+        except Exception:
+            available, ready = False, False
+        self._gpu_events.put(("detected", (available, ready)))
+
+    def enable_gpu(self):
+        if self._gpu_busy or self._is_running() or not self.view.can_prepare_gpu():
+            return
+        if not self.view.confirm_gpu_download():
+            return
+        self._gpu_busy = True
+        self.view.set_gpu_preparing(True)
+        self.view.set_status("GPUを準備しています...")
+        def prepare():
+            try:
+                total = enable_gpu(lambda message: self._gpu_events.put(("progress", message)))
+                self._gpu_events.put(("done", total))
+            except Exception as exc:
+                self._gpu_events.put(("error", str(exc)))
+        threading.Thread(target=prepare, daemon=True).start()
+
+    def _read_gpu_events(self):
+        while True:
+            try:
+                kind, value = self._gpu_events.get_nowait()
+            except queue.Empty:
+                return
+            if kind == "detected":
+                self.view.set_gpu_state(*value, prefer_auto=not self._is_running())
+            elif kind == "progress":
+                self.view.set_status(value)
+            else:
+                self._gpu_busy = False
+                self.view.set_gpu_preparing(False)
+                if kind == "done":
+                    self.view.set_gpu_state(True, True, prefer_auto=True)
+                    try:
+                        save_settings(gpu_enabled=True)
+                    except OSError as exc:
+                        self.view.show_error("設定保存エラー", str(exc))
+                    self.view.set_status("GPUを有効にしました。次の文字起こしから使用します。")
+                    self.view.append_log(f"GPU用ファイルの追加取得: {value // 1_000_000} MB")
+                else:
+                    self.view.set_gpu_state(True, False)
+                    self.view.device_var.set("CPU")
+                    self.view.set_status("GPUを準備できませんでした。CPUを使用できます。")
+                    self.view.show_error("GPUの準備に失敗しました", value)
 
     def _read_worker_events(self):
         if self.event_queue is None:
@@ -271,6 +337,14 @@ class TranscribeApp:
                     self._handle_ffmpeg_ready(
                         event
                     )
+
+                elif event_type == "backend_status":
+                    self.view.set_status(event[1])
+                    self.view.append_log(event[1])
+
+                elif event_type == "device_ready":
+                    self.view.set_device_info(event[1])
+                    self.view.append_log(str(event[1]))
 
                 elif (
                     event_type
@@ -324,7 +398,8 @@ class TranscribeApp:
                     event_type
                     == "all_finished"
                 ):
-                    self._finish_transcription()
+                    self._terminal_received = True
+                    self._finish_transcription(event[1])
 
                     break
 
@@ -332,6 +407,7 @@ class TranscribeApp:
                     event_type
                     == "fatal_error"
                 ):
+                    self._terminal_received = True
                     self._handle_fatal_error(
                         event[1]
                     )
@@ -340,6 +416,15 @@ class TranscribeApp:
 
         except queue.Empty:
             pass
+
+        if not self._terminal_received and self.event_queue is not None and self.worker_process is not None and not self._is_running():
+            self._worker_exit_polls += 1
+            if self._worker_exit_polls >= 4:
+                self._handle_fatal_error(
+                    f"文字起こし処理が予期せず終了しました（終了コード: {self.worker_process.exitcode}）。"
+                    "小さいモデルまたはCPUを選び、保存済みの結果を確認してください。"
+                )
+                self._cleanup_worker()
 
     # =========================================
     # FFmpeg
@@ -640,40 +725,20 @@ class TranscribeApp:
     # Finish
     # =========================================
 
-    def _finish_transcription(self):
+    def _finish_transcription(self, error_count=0):
         self.view.stop_indeterminate_progress()
-
-        self.view.set_progress(
-            100
-        )
-
-        # 完了後の誤再実行防止
+        self.view.set_progress(100)
         self.view.clear_audio_files()
-
-        self.view.set_running(
-            False
-        )
-
-        self.view.set_status(
-            "すべての文字起こし"
-            "処理が完了しました。"
-        )
-
-        self.view.append_log(
-            "すべての処理が"
-            "完了しました。"
-        )
-
-        self.view.show_info(
-            "完了",
-            "文字起こし処理が"
-            "完了しました。",
-        )
-
-        self.view.schedule(
-            100,
-            self._cleanup_finished_worker,
-        )
+        self.view.set_stopping()
+        message = (f"処理終了: {error_count}件のファイルでエラーが発生しました。ログを確認してください。"
+                   if error_count else "すべての文字起こし処理が完了しました。")
+        self.view.set_status(message)
+        self.view.append_log(message)
+        if error_count:
+            self.view.show_warning("一部の処理に失敗", message)
+        else:
+            self.view.show_info("完了", message)
+        self.view.schedule(100, self._cleanup_finished_worker)
 
     # =========================================
     # Fatal error
@@ -689,9 +754,7 @@ class TranscribeApp:
             0
         )
 
-        self.view.set_running(
-            False
-        )
+        self.view.set_stopping()
 
         self.view.set_status(
             "エラーが発生しました。"
@@ -739,6 +802,7 @@ class TranscribeApp:
             return
 
         self._cleanup_worker()
+        self.view.set_running(False)
 
     def _cleanup_worker(self):
         if (
