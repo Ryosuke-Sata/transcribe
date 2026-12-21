@@ -3,9 +3,12 @@
 import multiprocessing
 import os
 import queue
+import threading
 
 from ui import TranscribeView
 from worker import transcribe_worker
+from gpu_runtime import enable_gpu
+from user_settings import save_settings
 
 
 class TranscribeApp:
@@ -35,6 +38,8 @@ class TranscribeApp:
         self.stopping = False
         self._worker_exit_polls = 0
         self._terminal_received = False
+        self._gpu_busy = False
+        self._gpu_events = queue.Queue()
 
         self.view.set_start_command(
             self.start_transcription
@@ -43,6 +48,7 @@ class TranscribeApp:
         self.view.set_stop_command(
             self.stop_transcription
         )
+        self.view.set_gpu_enable_command(self.enable_gpu)
 
         self.view.set_close_command(
             self.close_application
@@ -58,7 +64,7 @@ class TranscribeApp:
     # =========================================
 
     def start_transcription(self):
-        if self.worker_process is not None:
+        if self.worker_process is not None or self._gpu_busy:
             return
 
         audio_paths = (
@@ -131,7 +137,6 @@ class TranscribeApp:
                     language,
                     self.view.get_device(),
                     self.view.get_cpu_precision(),
-                    self.view.get_engine(),
                 ),
             )
         )
@@ -237,6 +242,7 @@ class TranscribeApp:
     # =========================================
 
     def _process_events(self):
+        self._read_gpu_events()
         if not self.stopping:
             self._read_worker_events()
 
@@ -244,6 +250,45 @@ class TranscribeApp:
             100,
             self._process_events,
         )
+
+    def enable_gpu(self):
+        if self._gpu_busy or self._is_running():
+            return
+        self._gpu_busy = True
+        self.view.gpu_button.configure(state="disabled")
+        self.view.set_status("GPUを準備しています...")
+        def prepare():
+            try:
+                total = enable_gpu(lambda message: self._gpu_events.put(("progress", message)))
+                self._gpu_events.put(("done", total))
+            except Exception as exc:
+                self._gpu_events.put(("error", str(exc)))
+        threading.Thread(target=prepare, daemon=True).start()
+
+    def _read_gpu_events(self):
+        while True:
+            try:
+                kind, value = self._gpu_events.get_nowait()
+            except queue.Empty:
+                return
+            if kind == "progress":
+                self.view.set_status(value)
+            else:
+                self._gpu_busy = False
+                self.view.gpu_button.configure(state="normal" if not self._is_running() else "disabled")
+                if kind == "done":
+                    try:
+                        save_settings(gpu_enabled=True)
+                    except OSError as exc:
+                        self.view.show_error("設定保存エラー", str(exc))
+                        continue
+                    self.view.device_var.set("自動（GPU優先）")
+                    self.view.set_status("GPUを有効にしました。次の文字起こしから使用します。")
+                    self.view.append_log(f"GPU用ファイルの追加取得: {value // 1_000_000} MB")
+                else:
+                    self.view.device_var.set("CPU")
+                    self.view.set_status("GPUを準備できませんでした。CPUを使用できます。")
+                    self.view.show_error("GPUの準備に失敗しました", value)
 
     def _read_worker_events(self):
         if self.event_queue is None:

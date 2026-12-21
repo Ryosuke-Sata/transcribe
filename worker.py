@@ -9,7 +9,7 @@ from transcriber import WhisperTranscriber, describe_error
 
 
 def transcribe_worker(event_queue, audio_paths, model_name, language,
-                      device="auto", cpu_precision="float32", engine="faster-whisper"):
+                      device="cpu", cpu_precision="float32"):
     from runtime_config import block_network_for_validation
     block_network_for_validation()
     transcriber = None
@@ -20,14 +20,7 @@ def transcribe_worker(event_queue, audio_paths, model_name, language,
             on_download_start=lambda: event_queue.put(("ffmpeg_download_started",))
         )
         event_queue.put(("ffmpeg_ready", str(ffmpeg_path), downloaded, model_name))
-        if engine == "openai-whisper":
-            from openai_backend import OpenAIWhisperTranscriber
-            backend = OpenAIWhisperTranscriber
-        elif engine == "faster-whisper":
-            backend = WhisperTranscriber
-        else:
-            raise ValueError("Unknown engine: " + engine)
-        transcriber = backend(
+        transcriber = WhisperTranscriber(
             device=device, cpu_precision=cpu_precision,
             on_status=lambda text: event_queue.put(("backend_status", text)),
             on_device=lambda info: event_queue.put(("device_ready", info)),

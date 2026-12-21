@@ -56,5 +56,6 @@ class BuildContractTests(unittest.TestCase):
         self.assertIn("faster-whisper", names)
         self.assertNotIn("av", names)
         self.assertNotIn("nvidia-cublas-cu12", names)
-        self.assertIn("torch", names)
-        self.assertIn("openai-whisper", names)
+        self.assertNotIn("onnxruntime", names)
+        self.assertNotIn("torch", names)
+        self.assertNotIn("openai-whisper", names)

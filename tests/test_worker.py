@@ -1,5 +1,6 @@
 """Preservation, sequential processing, UI policy and spawn/stop regression tests."""
 import csv
+import os
 from pathlib import Path
 import queue
 import tempfile
@@ -14,7 +15,7 @@ from ui import TranscribeView
 import worker
 
 
-def blocking_worker(events, paths, model, language, device, precision, engine="faster-whisper"):
+def blocking_worker(events, paths, model, language, device, precision):
     events.put(("backend_status", "モデル初期化中"))
     while True:
         time.sleep(0.1)
@@ -75,48 +76,40 @@ class WorkerTests(unittest.TestCase):
 
 class GuiTests(unittest.TestCase):
     def setUp(self):
+        if os.name != "nt" and not os.environ.get("DISPLAY"):
+            self.skipTest("Tk needs a display; Windows CI runs these GUI tests")
         self.root = tk.Tk()
         self.root.withdraw()
         self.addCleanup(self.root.destroy)
 
     def test_defaults_and_cpu_build_controls(self):
-        with patch("ui.build_variant", return_value="cpu"):
+        with patch("ui.load_settings", return_value={"model":"small", "gpu_enabled":False}):
             view = TranscribeView(self.root)
         self.assertEqual(view.get_model(), "small")
-        self.assertEqual(view.get_device(), "auto")
+        self.assertEqual(view.get_device(), "cpu")
         self.assertEqual(view.get_cpu_precision(), "float32")
-        self.assertNotIn("NVIDIA GPU (CUDA)", view.device_combo.cget("values"))
+        self.assertEqual(tuple(view.model_combo.cget("values")), tuple(view.MODELS))
+        self.assertNotIn("品質比較は未実施", view.device_info_var.get())
         view.set_running(True)
         self.assertEqual(str(view.cpu_precision_combo.cget("state")), "disabled")
         view.set_running(False)
         self.assertEqual(str(view.cpu_precision_combo.cget("state")), "readonly")
 
-    def test_explicit_gpu_disables_cpu_precision(self):
-        with patch("ui.build_variant", return_value="cuda"):
+    def test_gpu_preference_uses_automatic_fallback(self):
+        with patch("ui.load_settings", return_value={"model":"large-v3", "gpu_enabled":True}), \
+             patch("ui.runtime_ready", return_value=True):
             view = TranscribeView(self.root)
-        view.device_var.set("NVIDIA GPU (CUDA)")
-        view._update_device_controls()
-        self.assertEqual(str(view.cpu_precision_combo.cget("state")), "disabled")
-        view.device_var.set("CPU")
-        view._update_device_controls()
+        self.assertEqual(view.get_model(), "large-v3")
+        self.assertEqual(view.get_device(), "auto")
         self.assertEqual(str(view.cpu_precision_combo.cget("state")), "readonly")
 
-    def test_openai_selection_uses_fp32_and_locks_int8_while_preserving_faster_setting(self):
+    def test_engine_control_is_absent(self):
         view = TranscribeView(self.root)
-        self.assertEqual(view.get_engine(), "faster-whisper")
-        view.cpu_precision_var.set("INT8（速度・メモリ効率を重視）")
-        view.engine_var.set("OpenAI Whisper")
-        view._update_device_controls()
-        self.assertEqual(view.get_engine(), "openai-whisper")
-        self.assertEqual(view.get_cpu_precision(), "float32")
-        self.assertEqual(str(view.cpu_precision_combo.cget("state")), "disabled")
+        self.assertFalse(hasattr(view, "engine_combo"))
         view.set_running(True)
-        self.assertEqual(str(view.engine_combo.cget("state")), "disabled")
+        self.assertEqual(str(view.gpu_button.cget("state")), "disabled")
         view.set_running(False)
-        view.engine_var.set("faster-whisper")
-        view._update_device_controls()
-        self.assertEqual(view.get_cpu_precision(), "int8")
-        self.assertEqual(str(view.cpu_precision_combo.cget("state")), "readonly")
+        self.assertEqual(str(view.gpu_button.cget("state")), "normal")
 
     def test_model_initialization_can_be_stopped_and_restarted(self):
         app = TranscribeApp(self.root)

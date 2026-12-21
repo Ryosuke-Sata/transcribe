@@ -1,6 +1,6 @@
 # faster-whisper移行の検証記録
 
-OpenAI Whisperの選択機能を追加した後の確認結果は [ENGINE_SELECTION.md](ENGINE_SELECTION.md) に記載しています。以下は初回移行時点の記録です。
+これは単一ZIP化前のCPU版／GPU版で行った過去の検証記録です。現在の単一ZIPと初回GPU取得の動作を実証するものではありません。
 
 確認日：2026年12月1日。対象：Windows x64、feature/faster-whisper-cpu-cuda。
 

@@ -1,3 +1,0 @@
-# Explicit CPU wheel: no NVIDIA GPU/driver required.
---index-url https://download.pytorch.org/whl/cpu
-torch==2.11.0+cpu

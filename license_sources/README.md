@@ -11,9 +11,6 @@ CTranslate2 4.9.1については、同版のgit submoduleが指すcpu_features�
 
 Intelの原文はmanifestに記したWindows wheel内から取り出しています。WhisperモデルのMIT原文もfaster-whisperの補足文書として収集します。モデル重みは配布ZIPには入れません。
 
-NVIDIA cuBLAS／cuDNNは、GPU用ビルド環境にインストールした固定版wheelのライセンスを収集します。PyAVとそのFFmpeg DLLは配布EXEでは除外しているため、この補完一覧に含めません。将来同梱する際はその構成について原文と再配布条件を確認してください。
+NVIDIA cuBLAS／cuDNNは配布ZIPに同梱しません。利用者がGPUを有効にしたとき、NVIDIAの固定版Windows wheelをPyPIからSHA-256検証のうえ取得します。PyAVとそのFFmpeg DLLも配布EXEから除外しています。
 
 VADは無効ですが、faster-whisperのデータとしてSilero VAD v6モデルが含まれるため、SileroのMIT原文も収集しています。
-# PyTorch CUDAランタイムの追加文書
-
-`torch/` のHTMLは、PyTorch 2.11.0+cu128が同梱するCUDA 12.8・cuDNN 9.19のNVIDIA原文ライセンス文書です。取得URLとファイルのSHA-256をmanifest.jsonに記録しています。CUDA配布物にだけ追加し、PyTorch wheel自身のLICENSE／NOTICEも別途収集します。CPU配布物にはCUDA用文書を追加しません。

@@ -8,7 +8,8 @@ import subprocess
 import numpy as np
 
 from model_store import MODELS, prepare_model
-from runtime_config import build_variant, configure_cuda_libraries
+from runtime_config import configure_cuda_libraries
+from gpu_runtime import runtime_ready
 
 SAMPLE_RATE = 16000
 
@@ -83,9 +84,12 @@ class WhisperTranscriber:
                 gc.collect()
 
     def _select_device(self, ct):
-        if self.requested_device == "cuda" and build_variant() == "cpu":
-            raise RuntimeError("この配布物はCPU版です。CPUを選ぶかGPU対応版を使用してください。")
-        if self.requested_device == "cpu" or build_variant() == "cpu":
+        if self.requested_device == "cpu":
+            return "cpu"
+        if not runtime_ready():
+            if self.requested_device == "cuda":
+                raise RuntimeError("GPUライブラリが未準備です。画面からGPUを有効にしてください。")
+            self.notify("GPUライブラリが未準備のためCPUを使用します。")
             return "cpu"
         try:
             if ct.get_cuda_device_count() > 0 and "float16" in ct.get_supported_compute_types("cuda", 0):
@@ -99,7 +103,8 @@ class WhisperTranscriber:
         return "cpu"
 
     def load_model(self, model_name):
-        configure_cuda_libraries()
+        if self.requested_device != "cpu" and runtime_ready():
+            configure_cuda_libraries()
         import ctranslate2 as ct
         from faster_whisper import WhisperModel
 
@@ -164,7 +169,7 @@ class WhisperTranscriber:
         self.model_name, self.device, self.compute_type = model_name, device, precision
         self._key = (model_name, device, precision)
         info = {
-            "variant": build_variant(), "engine": "faster-whisper",
+            "engine": "faster-whisper",
             "engine_version": metadata.version("faster-whisper"),
             "ctranslate2": ct.__version__, "device": device,
             "device_name": gpu_name() if device == "cuda" else "CPU",

@@ -24,7 +24,7 @@ class BackendTests(unittest.TestCase):
         self.patches = [
             patch.dict("sys.modules", {"ctranslate2": self.ct,
                 "faster_whisper": types.SimpleNamespace(WhisperModel=self.construct)}),
-            patch.object(transcriber, "build_variant", return_value="cuda"),
+            patch.object(transcriber, "runtime_ready", return_value=True),
             patch.object(transcriber, "configure_cuda_libraries"),
             patch.object(transcriber, "prepare_model", return_value=Path("local-model")),
             patch.object(transcriber, "gpu_name", return_value="Test GPU"),
@@ -57,15 +57,15 @@ class BackendTests(unittest.TestCase):
         self.assertEqual(self.construct.call_args.kwargs["cpu_threads"],
                          max(1, (os.cpu_count() or 1) - 1))
 
-    def test_cpu_build_auto_has_no_cuda_requirement(self):
-        with patch.object(transcriber, "build_variant", return_value="cpu"):
+    def test_without_optional_runtime_auto_stays_on_cpu(self):
+        with patch.object(transcriber, "runtime_ready", return_value=False):
             self.backend().load_model("small")
         self.ct.get_cuda_device_count.assert_not_called()
         self.assertEqual(self.construct.call_args.kwargs["device"], "cpu")
 
-    def test_cpu_build_explicit_cuda_fails(self):
-        with patch.object(transcriber, "build_variant", return_value="cpu"):
-            with self.assertRaisesRegex(RuntimeError, "CPU版"):
+    def test_without_optional_runtime_explicit_cuda_fails(self):
+        with patch.object(transcriber, "runtime_ready", return_value=False):
+            with self.assertRaisesRegex(RuntimeError, "GPUライブラリが未準備"):
                 self.backend("cuda").load_model("small")
         self.construct.assert_not_called()
 

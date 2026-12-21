@@ -10,6 +10,7 @@ MODELS = {
     "base": ("Systran/faster-whisper-base", "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66"),
     "small": ("Systran/faster-whisper-small", "536b0662742c02347bc0e980a01041f333bce120"),
     "medium": ("Systran/faster-whisper-medium", "08e178d48790749d25932bbc082711ddcfdfbc4f"),
+    "large-v3": ("Systran/faster-whisper-large-v3", "edaa852ec7e145841d8ffdb056a99866b5f0a478"),
     "large": ("Systran/faster-whisper-large-v3", "edaa852ec7e145841d8ffdb056a99866b5f0a478"),
 }
 REQUIRED_FILES = ("model.bin", "config.json", "tokenizer.json")
@@ -40,6 +41,7 @@ def prepare_model(name, notify=lambda text: None):
         )
 
     os.environ.setdefault("HF_HUB_DISABLE_TELEMETRY", "1")
+    os.environ["HF_HUB_DISABLE_XET"] = "1"
     from huggingface_hub import snapshot_download
     from tqdm.auto import tqdm
 

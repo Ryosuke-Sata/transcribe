@@ -25,7 +25,6 @@ from packaging.requirements import (
 # Transcribeの実行時依存関係
 ROOT_PACKAGES = (
     "faster-whisper",
-    "openai-whisper",
     "socksio",
 )
 
@@ -38,11 +37,10 @@ ADDITIONAL_PACKAGES = (
     "setuptools",
     "pyinstaller",
     "psutil",
-) + (("nvidia-cublas-cu12", "nvidia-cudnn-cu12")
-     if os.environ.get("TRANSCRIBE_BUILD_VARIANT", "cpu") == "cuda" else ())
+)
 
 # The frozen build excludes the unused PyAV decoder and native FFmpeg libraries.
-EXCLUDED_PACKAGES = {"av"}
+EXCLUDED_PACKAGES = {"av", "onnxruntime", "hf-xet"}
 
 
 # ==========================================

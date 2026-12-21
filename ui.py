@@ -1,7 +1,9 @@
 """TkinterによるGUI画面。"""
 
 import tkinter as tk
-from runtime_config import build_variant, DEFAULT_CPU_PRECISION
+from runtime_config import DEFAULT_CPU_PRECISION
+from user_settings import load_settings, save_settings
+from gpu_runtime import runtime_ready
 from tkinter import (
     filedialog,
     messagebox,
@@ -17,7 +19,7 @@ class TranscribeView:
         "base",
         "small",
         "medium",
-        "large",
+        "large-v3",
     ]
 
     LANGUAGES = {
@@ -27,8 +29,7 @@ class TranscribeView:
         "韓国語": "ko",
     }
 
-    DEVICES = {"自動": "auto", "CPU": "cpu", "NVIDIA GPU (CUDA)": "cuda"}
-    ENGINES = {"faster-whisper": "faster-whisper", "OpenAI Whisper": "openai-whisper"}
+    DEVICES = {"CPU": "cpu", "自動（GPU優先）": "auto"}
     CPU_PRECISIONS = {"FP32（数値精度を重視）": "float32", "INT8（速度・メモリ効率を重視）": "int8"}
 
     AUDIO_PATTERNS = "*.m4a *.mp3 *.wav *.flac *.aac *.ogg *.wma"
@@ -66,9 +67,10 @@ class TranscribeView:
         # Tkinter変数
         # =====================================
 
+        saved = load_settings()
         self.model_var = (
             tk.StringVar(
-                value="small"
+                value=saved["model"]
             )
         )
 
@@ -78,13 +80,12 @@ class TranscribeView:
             )
         )
 
-        self.device_var = tk.StringVar(value="自動")
-        self.engine_var = tk.StringVar(value="faster-whisper")
+        self.device_var = tk.StringVar(value="自動（GPU優先）" if saved["gpu_enabled"] and runtime_ready() else "CPU")
         self.cpu_precision_var = tk.StringVar(value=next(
             name for name, value in self.CPU_PRECISIONS.items() if value == DEFAULT_CPU_PRECISION
         ))
         self.device_info_var = tk.StringVar(
-            value=f"配布構成: {build_variant().upper()} / CPU標準: FP32（品質比較は未実施）"
+            value="処理デバイス: 実行前"
         )
 
         self.status_var = (
@@ -227,6 +228,7 @@ class TranscribeView:
                 25,
             ),
         )
+        self.model_combo.bind("<<ComboboxSelected>>", lambda event: save_settings(model=self.get_model()))
 
         ttk.Label(
             settings_frame,
@@ -261,9 +263,8 @@ class TranscribeView:
         )
 
         ttk.Label(settings_frame, text="処理デバイス:").grid(row=1, column=0, sticky="w", pady=(12, 0))
-        values = list(self.DEVICES) if build_variant() == "cuda" else ["自動", "CPU"]
         self.device_combo = ttk.Combobox(
-            settings_frame, textvariable=self.device_var, values=values, state="readonly", width=20
+            settings_frame, textvariable=self.device_var, values=list(self.DEVICES), state="readonly", width=20
         )
         self.device_combo.grid(row=1, column=1, padx=(10, 25), pady=(12, 0))
         self.device_combo.bind("<<ComboboxSelected>>", lambda event: self._update_device_controls())
@@ -273,16 +274,8 @@ class TranscribeView:
             values=list(self.CPU_PRECISIONS), state="readonly", width=30
         )
         self.cpu_precision_combo.grid(row=1, column=3, padx=(10, 0), pady=(12, 0))
-        ttk.Label(settings_frame, text="推論エンジン:").grid(row=2, column=0, sticky="w", pady=(12, 0))
-        self.engine_combo = ttk.Combobox(
-            settings_frame, textvariable=self.engine_var, values=list(self.ENGINES),
-            state="readonly", width=20,
-        )
-        self.engine_combo.grid(row=2, column=1, padx=(10, 25), pady=(12, 0))
-        self.engine_combo.bind("<<ComboboxSelected>>", lambda event: self._update_device_controls())
-        ttk.Label(settings_frame, text="OpenAI: CPU=FP32 / CUDA=FP16").grid(
-            row=2, column=2, columnspan=2, sticky="w", pady=(12, 0)
-        )
+        self.gpu_button = ttk.Button(settings_frame, text="GPUを有効にする")
+        self.gpu_button.grid(row=2, column=0, columnspan=2, sticky="w", pady=(12, 0))
         ttk.Label(settings_frame, textvariable=self.device_info_var, wraplength=790).grid(
             row=3, column=0, columnspan=4, sticky="w", pady=(10, 0)
         )
@@ -703,30 +696,25 @@ class TranscribeView:
         return self.DEVICES[self.device_var.get()]
 
     def get_cpu_precision(self):
-        if self.get_engine() == "openai-whisper":
-            return "float32"
         return self.CPU_PRECISIONS[self.cpu_precision_var.get()]
 
-    def get_engine(self):
-        return self.ENGINES[self.engine_var.get()]
-
     def reset_device_info(self):
-        self.device_info_var.set(
-            f"{self.engine_var.get()} / 処理デバイス: 確認中（選択: {self.device_var.get()} / CPU設定: {self.get_cpu_precision()}）"
-        )
+        self.device_info_var.set("処理デバイス: 確認中")
 
     def set_device_info(self, info):
         self.device_info_var.set(
-            f"構成: {info['variant'].upper()} / 処理デバイス: {info['device_name']} / 計算精度: {info['compute_type']} / "
-            f"{info['engine']} {info['engine_version']} / モデル: {info['model']}"
+            f"モデル: {info['model']} / 処理デバイス: {info['device_name']} / 計算精度: {info['compute_type']}"
         )
 
     def _update_device_controls(self):
-        self.engine_combo.configure(state="disabled" if self._running else "readonly")
         self.device_combo.configure(state="disabled" if self._running else "readonly")
+        self.gpu_button.configure(state="disabled" if self._running else "normal")
         self.cpu_precision_combo.configure(
-            state="disabled" if self._running or self.get_device() == "cuda" or self.get_engine() == "openai-whisper" else "readonly"
+            state="disabled" if self._running else "readonly"
         )
+
+    def set_gpu_enable_command(self, command):
+        self.gpu_button.configure(command=command)
 
     def get_model(self):
         return (

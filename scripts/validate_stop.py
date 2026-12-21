@@ -11,12 +11,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from worker import transcribe_worker
 
 
-def check(audio, model, device, phase, report, engine="faster-whisper"):
+def check(audio, model, device, phase, report):
     context = multiprocessing.get_context("spawn")
     events = context.Queue()
     process = context.Process(target=transcribe_worker,
-        args=(events, [str(Path(audio).resolve())], model, None, device, "float32", engine))
-    result = {"phase": phase, "device": device, "engine": engine, "status": "error"}
+        args=(events, [str(Path(audio).resolve())], model, None, device, "float32"))
+    result = {"phase": phase, "device": device, "status": "error"}
     output = None
     stopped = False
     try:
@@ -67,7 +67,6 @@ if __name__ == "__main__":
     parser.add_argument("--report", required=True)
     parser.add_argument("--model", default="small")
     parser.add_argument("--device", choices=("cpu", "cuda"), default="cpu")
-    parser.add_argument("--engine", choices=("faster-whisper", "openai-whisper"), default="faster-whisper")
     parser.add_argument("--phase", choices=("initialization", "inference"), required=True)
     args = parser.parse_args()
-    check(args.audio, args.model, args.device, args.phase, args.report, args.engine)
+    check(args.audio, args.model, args.device, args.phase, args.report)
