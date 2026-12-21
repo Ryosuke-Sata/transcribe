@@ -1,45 +1,34 @@
-"""Transcribeのエントリーポイント。"""
-
+"""Transcribe entry point, including an actual-inference smoke command."""
 import multiprocessing
-import sys
+import os
 
 
-def main(smoke_report=None):
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="Local audio/video transcription")
+    parser.add_argument("--smoke-test", metavar="REPORT_JSON")
+    parser.add_argument("--audio")
+    parser.add_argument("--model", default="tiny")
+    parser.add_argument("--device", choices=("auto", "cpu", "cuda"), default="cpu")
+    parser.add_argument("--cpu-precision", choices=("float32", "int8"), default="float32")
+    parser.add_argument("--offline", action="store_true")
+    args = parser.parse_args()
+    if args.smoke_test:
+        if not args.audio:
+            parser.error("--smoke-test requires --audio with real speech")
+        if args.offline:
+            os.environ["TRANSCRIBE_OFFLINE"] = "1"
+            os.environ["HF_HUB_OFFLINE"] = "1"
+        from smoke_test import run_smoke
+        run_smoke(args.smoke_test, args.audio, args.model, args.device, args.cpu_precision)
+        return
     import tkinter as tk
-
     from app import TranscribeApp
-
     root = tk.Tk()
-    if smoke_report is not None:
-        root.withdraw()
-    try:
-        TranscribeApp(root)
-        if smoke_report is not None:
-            # Verify bundled GUI, Whisper tokenizer assets and dynamic imports
-            # without downloading a model or FFmpeg.
-            import json
-            from pathlib import Path
-            from whisper.tokenizer import get_tokenizer
-
-            tokens = get_tokenizer(multilingual=True).encode("起動確認")
-            if not tokens:
-                raise RuntimeError("Whisper tokenizer initialization failed")
-            root.update_idletasks()
-            Path(smoke_report).write_text(
-                json.dumps({"status": "ok", "tokenizer": "ok"}),
-                encoding="utf-8",
-            )
-        else:
-            root.mainloop()
-    finally:
-        if smoke_report is not None:
-            root.destroy()
+    TranscribeApp(root)
+    root.mainloop()
 
 
 if __name__ == "__main__":
-    # 必ずGUIやWhisperを読み込む前に実行する。
     multiprocessing.freeze_support()
-    if len(sys.argv) == 3 and sys.argv[1] == "--smoke-test":
-        main(smoke_report=sys.argv[2])
-    else:
-        main()
+    main()

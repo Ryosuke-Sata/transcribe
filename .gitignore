@@ -244,3 +244,12 @@ __marimo__/
 third_party_licenses/
 # Automated release archives
 release/
+
+.venv*/
+.runtime-data/
+validation-output/
+
+dist-*/
+!requirements-cuda.txt
+!requirements-torch-cpu.txt
+!requirements-torch-cuda.txt

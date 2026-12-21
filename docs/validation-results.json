@@ -1,0 +1,720 @@
+{
+  "date": "2026-12-01",
+  "source_branch": "feature/faster-whisper-cpu-cuda",
+  "base_commit": "95ae4ac61d1a2540d6721bab1c484c1f43ba5ad1",
+  "hardware": {
+    "cpu": "Intel Core Ultra 9 285",
+    "logical_cpus": 24,
+    "ram_bytes": 137041244160,
+    "gpu": "NVIDIA GeForce RTX 5090",
+    "driver": "621.24"
+  },
+  "fixture": {
+    "url": "https://raw.githubusercontent.com/ggml-org/whisper.cpp/v1.8.3/samples/jfk.wav",
+    "sha256": "59dfb9a4acb36fe2a2affc14bacbee2920ff435cb13cc314a08c13f66ba7860e",
+    "seconds": 11,
+    "medium_fixture": "same PCM repeated 10 times (110 seconds)"
+  },
+  "unit_tests": {
+    "count": 58,
+    "status": "passed"
+  },
+  "frozen_smoke": [
+    {
+      "network_connections_blocked": true,
+      "status": "ok",
+      "model": "base",
+      "requested_device": "cpu",
+      "requested_precision": "float32",
+      "backend": {
+        "variant": "cpu",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "float32",
+        "requested_device": "cpu",
+        "requested_precision": "float32",
+        "model": "base",
+        "model_revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_seconds": 11.0,
+      "elapsed_seconds": 1.412,
+      "peak_worker_rss_bytes": 653324288,
+      "rtf": 0.1284,
+      "worker_exitcode": 0,
+      "worker_alive": false,
+      "case": "final-cpu-base-float32"
+    },
+    {
+      "network_connections_blocked": true,
+      "status": "ok",
+      "model": "base",
+      "requested_device": "cpu",
+      "requested_precision": "int8",
+      "backend": {
+        "variant": "cpu",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "int8_float32",
+        "requested_device": "cpu",
+        "requested_precision": "int8",
+        "model": "base",
+        "model_revision": "ebe41f70d5b6dfa9166e2c581c45c9c0cfc57b66",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_seconds": 11.0,
+      "elapsed_seconds": 1.49,
+      "peak_worker_rss_bytes": 338059264,
+      "rtf": 0.1355,
+      "worker_exitcode": 0,
+      "worker_alive": false,
+      "case": "final-cpu-base-int8"
+    },
+    {
+      "network_connections_blocked": true,
+      "status": "ok",
+      "model": "small",
+      "requested_device": "cpu",
+      "requested_precision": "float32",
+      "backend": {
+        "variant": "cpu",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "float32",
+        "requested_device": "cpu",
+        "requested_precision": "float32",
+        "model": "small",
+        "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_seconds": 11.0,
+      "elapsed_seconds": 3.304,
+      "peak_worker_rss_bytes": 2202796032,
+      "rtf": 0.3004,
+      "worker_exitcode": 0,
+      "worker_alive": false,
+      "case": "final-cpu-small-float32"
+    },
+    {
+      "network_connections_blocked": true,
+      "status": "ok",
+      "model": "small",
+      "requested_device": "cpu",
+      "requested_precision": "int8",
+      "backend": {
+        "variant": "cpu",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "int8_float32",
+        "requested_device": "cpu",
+        "requested_precision": "int8",
+        "model": "small",
+        "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_seconds": 11.0,
+      "elapsed_seconds": 3.11,
+      "peak_worker_rss_bytes": 630345728,
+      "rtf": 0.2827,
+      "worker_exitcode": 0,
+      "worker_alive": false,
+      "case": "final-cpu-small-int8"
+    },
+    {
+      "network_connections_blocked": true,
+      "status": "ok",
+      "model": "tiny",
+      "requested_device": "cpu",
+      "requested_precision": "float32",
+      "backend": {
+        "variant": "cpu",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "float32",
+        "requested_device": "cpu",
+        "requested_precision": "float32",
+        "model": "tiny",
+        "model_revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_seconds": 11.0,
+      "elapsed_seconds": 1.238,
+      "peak_worker_rss_bytes": 381591552,
+      "rtf": 0.1125,
+      "worker_exitcode": 0,
+      "worker_alive": false,
+      "case": "final-cpu-tiny-float32"
+    },
+    {
+      "network_connections_blocked": true,
+      "status": "ok",
+      "model": "tiny",
+      "requested_device": "cpu",
+      "requested_precision": "int8",
+      "backend": {
+        "variant": "cpu",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "int8_float32",
+        "requested_device": "cpu",
+        "requested_precision": "int8",
+        "model": "tiny",
+        "model_revision": "d90ca5fe260221311c53c58e660288d3deb8d356",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_seconds": 11.0,
+      "elapsed_seconds": 0.999,
+      "peak_worker_rss_bytes": 251994112,
+      "rtf": 0.0908,
+      "worker_exitcode": 0,
+      "worker_alive": false,
+      "case": "final-cpu-tiny-int8"
+    },
+    {
+      "network_connections_blocked": true,
+      "status": "ok",
+      "model": "small",
+      "requested_device": "auto",
+      "requested_precision": "float32",
+      "backend": {
+        "variant": "cuda",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cuda",
+        "device_name": "NVIDIA GeForce RTX 5090",
+        "compute_type": "float16",
+        "requested_device": "auto",
+        "requested_precision": "float32",
+        "model": "small",
+        "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_seconds": 11.0,
+      "elapsed_seconds": 14.989,
+      "peak_worker_rss_bytes": 749219840,
+      "rtf": 1.3626,
+      "worker_exitcode": 0,
+      "worker_alive": false,
+      "case": "final-cuda-auto"
+    },
+    {
+      "network_connections_blocked": true,
+      "status": "ok",
+      "model": "small",
+      "requested_device": "cpu",
+      "requested_precision": "float32",
+      "backend": {
+        "variant": "cuda",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "float32",
+        "requested_device": "cpu",
+        "requested_precision": "float32",
+        "model": "small",
+        "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_seconds": 11.0,
+      "elapsed_seconds": 3.234,
+      "peak_worker_rss_bytes": 2165846016,
+      "rtf": 0.294,
+      "worker_exitcode": 0,
+      "worker_alive": false,
+      "case": "final-cuda-cpu"
+    },
+    {
+      "network_connections_blocked": true,
+      "status": "ok",
+      "model": "small",
+      "requested_device": "cuda",
+      "requested_precision": "float32",
+      "backend": {
+        "variant": "cuda",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cuda",
+        "device_name": "NVIDIA GeForce RTX 5090",
+        "compute_type": "float16",
+        "requested_device": "cuda",
+        "requested_precision": "float32",
+        "model": "small",
+        "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_seconds": 11.0,
+      "elapsed_seconds": 15.662,
+      "peak_worker_rss_bytes": 750026752,
+      "rtf": 1.4238,
+      "worker_exitcode": 0,
+      "worker_alive": false,
+      "case": "final-cuda-cuda"
+    }
+  ],
+  "stop": [
+    {
+      "phase": "inference",
+      "device": "cpu",
+      "status": "ok",
+      "worker_alive": false,
+      "worker_exitcode": -15,
+      "saved_bytes": 262,
+      "case": "stop-cpu-inference"
+    },
+    {
+      "phase": "initialization",
+      "device": "cpu",
+      "status": "ok",
+      "worker_alive": false,
+      "worker_exitcode": -15,
+      "saved_bytes": 0,
+      "case": "stop-cpu-init"
+    },
+    {
+      "phase": "inference",
+      "device": "cuda",
+      "status": "ok",
+      "worker_alive": false,
+      "worker_exitcode": -15,
+      "saved_bytes": 326,
+      "case": "stop-cuda-inference"
+    },
+    {
+      "phase": "initialization",
+      "device": "cuda",
+      "status": "ok",
+      "worker_alive": false,
+      "worker_exitcode": -15,
+      "saved_bytes": 0,
+      "case": "stop-cuda-init"
+    }
+  ],
+  "multi_file_gui": {
+    "status": "ok",
+    "interface": "hidden actual Tk controller",
+    "inputs": [
+      "jfk.wav",
+      "jfk.mp4"
+    ],
+    "output_count": 2,
+    "worker_alive": false,
+    "errors": []
+  },
+  "benchmarks": [
+    {
+      "audio_file": "jfk.wav",
+      "ffmpeg_version": "ffmpeg version n9.1-7-gb19b76de55-20261130 Copyright (c) 2000-2026 the FFmpeg developers",
+      "condition": "Intel Core Ultra 9 285,24 logical CPUs,128 GiB RAM,AC power,11s English fixture; no Japanese quality assessment",
+      "system": "Windows-11-10.0.26300-SP0",
+      "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+      "logical_cpus": 24,
+      "ram_bytes": 137041244160,
+      "warmup_runs": 1,
+      "repeats": 3,
+      "decode": {
+        "beam_size": 1,
+        "best_of": 5,
+        "temperature": [
+          0,
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1
+        ],
+        "condition_on_previous_text": true,
+        "vad_filter": false,
+        "word_timestamps": false,
+        "batched": false
+      },
+      "notes": "Offline cached models. Initialization includes CUDA kernel probe. RSS covers this process. VRAM is optional NVML whole-device usage, including display/other applications; not process allocation.",
+      "initialization_seconds": 1.0139133000047877,
+      "backend": {
+        "variant": "cuda",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "float32",
+        "requested_device": "cpu",
+        "requested_precision": "float32",
+        "model": "small",
+        "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_extraction_seconds": 0.03949090000241995,
+      "audio_seconds": 11.0,
+      "warmup_seconds": 1.8790661999955773,
+      "median_inference_seconds": 1.8125307000009343,
+      "status": "ok",
+      "peak_rss_bytes": 2091286528,
+      "baseline_device_vram_bytes": null,
+      "peak_device_vram_bytes": null,
+      "total_seconds": 8.591803799965419,
+      "case": "small-fp32",
+      "quality_passed": null,
+      "runs": [
+        {
+          "inference_seconds": 1.8125307000009343,
+          "rtf": 0.1647755181819031,
+          "transcript_sha256": "1d3e5d93b8c6643388c494ac08a26d7b4962276f10f95513f11ce2e34e0977b9"
+        },
+        {
+          "inference_seconds": 1.7864772999892011,
+          "rtf": 0.16240702727174555,
+          "transcript_sha256": "1d3e5d93b8c6643388c494ac08a26d7b4962276f10f95513f11ce2e34e0977b9"
+        },
+        {
+          "inference_seconds": 1.8228122000582516,
+          "rtf": 0.1657102000052956,
+          "transcript_sha256": "1d3e5d93b8c6643388c494ac08a26d7b4962276f10f95513f11ce2e34e0977b9"
+        }
+      ]
+    },
+    {
+      "audio_file": "jfk.wav",
+      "ffmpeg_version": "ffmpeg version n9.1-7-gb19b76de55-20261130 Copyright (c) 2000-2026 the FFmpeg developers",
+      "condition": "Same desktop/audio as FP32; no Japanese quality assessment",
+      "system": "Windows-11-10.0.26300-SP0",
+      "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+      "logical_cpus": 24,
+      "ram_bytes": 137041244160,
+      "warmup_runs": 1,
+      "repeats": 3,
+      "decode": {
+        "beam_size": 1,
+        "best_of": 5,
+        "temperature": [
+          0,
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1
+        ],
+        "condition_on_previous_text": true,
+        "vad_filter": false,
+        "word_timestamps": false,
+        "batched": false
+      },
+      "notes": "Offline cached models. Initialization includes CUDA kernel probe. RSS covers this process. VRAM is optional NVML whole-device usage, including display/other applications; not process allocation.",
+      "initialization_seconds": 0.8730525999562815,
+      "backend": {
+        "variant": "cuda",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "int8_float32",
+        "requested_device": "cpu",
+        "requested_precision": "int8",
+        "model": "small",
+        "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_extraction_seconds": 0.040876599960029125,
+      "audio_seconds": 11.0,
+      "warmup_seconds": 1.9219243000261486,
+      "median_inference_seconds": 1.9352952999761328,
+      "status": "ok",
+      "peak_rss_bytes": 589602816,
+      "baseline_device_vram_bytes": null,
+      "peak_device_vram_bytes": null,
+      "total_seconds": 8.831989099970087,
+      "quality_passed": null,
+      "case": "small-int8",
+      "runs": [
+        {
+          "inference_seconds": 1.9192536999471486,
+          "rtf": 0.1744776090861044,
+          "transcript_sha256": "1d3e5d93b8c6643388c494ac08a26d7b4962276f10f95513f11ce2e34e0977b9"
+        },
+        {
+          "inference_seconds": 1.9352952999761328,
+          "rtf": 0.17593593636146662,
+          "transcript_sha256": "1d3e5d93b8c6643388c494ac08a26d7b4962276f10f95513f11ce2e34e0977b9"
+        },
+        {
+          "inference_seconds": 1.9609022000804543,
+          "rtf": 0.1782638363709504,
+          "transcript_sha256": "1d3e5d93b8c6643388c494ac08a26d7b4962276f10f95513f11ce2e34e0977b9"
+        }
+      ],
+      "fp32_int8_transcript_identical": true
+    },
+    {
+      "audio_file": "jfk.wav",
+      "ffmpeg_version": "ffmpeg version n9.1-7-gb19b76de55-20261130 Copyright (c) 2000-2026 the FFmpeg developers",
+      "condition": "Same desktop/audio; RTX 5090 driver621.24; device-wide NVML VRAM includes display/other apps",
+      "system": "Windows-11-10.0.26300-SP0",
+      "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+      "logical_cpus": 24,
+      "ram_bytes": 137041244160,
+      "warmup_runs": 1,
+      "repeats": 3,
+      "decode": {
+        "beam_size": 1,
+        "best_of": 5,
+        "temperature": [
+          0,
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1
+        ],
+        "condition_on_previous_text": true,
+        "vad_filter": false,
+        "word_timestamps": false,
+        "batched": false
+      },
+      "notes": "Offline cached models. Initialization includes CUDA kernel probe. RSS covers this process. VRAM is optional NVML whole-device usage, including display/other applications; not process allocation.",
+      "initialization_seconds": 13.673577699926682,
+      "backend": {
+        "variant": "cuda",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cuda",
+        "device_name": "NVIDIA GeForce RTX 5090",
+        "compute_type": "float16",
+        "requested_device": "cuda",
+        "requested_precision": "float32",
+        "model": "small",
+        "model_revision": "536b0662742c02347bc0e980a01041f333bce120",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_extraction_seconds": 0.043185200076550245,
+      "audio_seconds": 11.0,
+      "warmup_seconds": 0.9022119999863207,
+      "median_inference_seconds": 0.11190869996789843,
+      "status": "ok",
+      "peak_rss_bytes": 785113088,
+      "baseline_device_vram_bytes": 2888327168,
+      "peak_device_vram_bytes": 4091269120,
+      "total_seconds": 15.114549299934879,
+      "case": "small-cuda",
+      "quality_passed": null,
+      "runs": [
+        {
+          "inference_seconds": 0.1131353999953717,
+          "rtf": 0.01028503636321561,
+          "transcript_sha256": "1d3e5d93b8c6643388c494ac08a26d7b4962276f10f95513f11ce2e34e0977b9"
+        },
+        {
+          "inference_seconds": 0.11190869996789843,
+          "rtf": 0.010173518178899858,
+          "transcript_sha256": "1d3e5d93b8c6643388c494ac08a26d7b4962276f10f95513f11ce2e34e0977b9"
+        },
+        {
+          "inference_seconds": 0.11190289992373437,
+          "rtf": 0.01017299090215767,
+          "transcript_sha256": "1d3e5d93b8c6643388c494ac08a26d7b4962276f10f95513f11ce2e34e0977b9"
+        }
+      ]
+    },
+    {
+      "audio_file": "jfk-medium.wav",
+      "ffmpeg_version": "ffmpeg version n9.1-7-gb19b76de55-20261130 Copyright (c) 2000-2026 the FFmpeg developers",
+      "condition": "Same desktop,110s synthetic repetition of fixed11s English speech; AC; not Japanese or natural lecture quality evaluation",
+      "system": "Windows-11-10.0.26300-SP0",
+      "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+      "logical_cpus": 24,
+      "ram_bytes": 137041244160,
+      "warmup_runs": 1,
+      "repeats": 3,
+      "decode": {
+        "beam_size": 1,
+        "best_of": 5,
+        "temperature": [
+          0,
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1
+        ],
+        "condition_on_previous_text": true,
+        "vad_filter": false,
+        "word_timestamps": false,
+        "batched": false
+      },
+      "notes": "Offline cached models. Initialization includes CUDA kernel probe. RSS covers this process. VRAM is optional NVML whole-device usage, including display/other applications; not process allocation.",
+      "initialization_seconds": 2.7329483999637887,
+      "backend": {
+        "variant": "cuda",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cpu",
+        "device_name": "CPU",
+        "compute_type": "float32",
+        "requested_device": "cpu",
+        "requested_precision": "float32",
+        "model": "medium",
+        "model_revision": "08e178d48790749d25932bbc082711ddcfdfbc4f",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_extraction_seconds": 0.06496590003371239,
+      "audio_seconds": 110.0,
+      "warmup_seconds": 152.3424359000055,
+      "median_inference_seconds": 138.6354678000789,
+      "status": "ok",
+      "peak_rss_bytes": 6214492160,
+      "baseline_device_vram_bytes": null,
+      "peak_device_vram_bytes": null,
+      "total_seconds": 584.1887238000054,
+      "case": "medium-fp32",
+      "quality_passed": null,
+      "runs": [
+        {
+          "inference_seconds": 155.44665489997715,
+          "rtf": 1.4131514081816103,
+          "transcript_sha256": "60b8b04de757afeec67459b8982f79d7efa4fed2b19e675929df323433352fb4"
+        },
+        {
+          "inference_seconds": 138.6354678000789,
+          "rtf": 1.2603224345461719,
+          "transcript_sha256": "49bd5ea978087a276af32c53ce48f347bbb603e472e20c49fcfd392f060f7437"
+        },
+        {
+          "inference_seconds": 134.61994799994864,
+          "rtf": 1.223817709090442,
+          "transcript_sha256": "49bd5ea978087a276af32c53ce48f347bbb603e472e20c49fcfd392f060f7437"
+        }
+      ]
+    },
+    {
+      "audio_file": "jfk-medium.wav",
+      "ffmpeg_version": "ffmpeg version n9.1-7-gb19b76de55-20261130 Copyright (c) 2000-2026 the FFmpeg developers",
+      "condition": "Same110s audio and desktop; RTX5090 FP16; NVML VRAM is device-wide",
+      "system": "Windows-11-10.0.26300-SP0",
+      "processor": "Intel64 Family 6 Model 198 Stepping 2, GenuineIntel",
+      "logical_cpus": 24,
+      "ram_bytes": 137041244160,
+      "warmup_runs": 1,
+      "repeats": 3,
+      "decode": {
+        "beam_size": 1,
+        "best_of": 5,
+        "temperature": [
+          0,
+          0.2,
+          0.4,
+          0.6,
+          0.8,
+          1
+        ],
+        "condition_on_previous_text": true,
+        "vad_filter": false,
+        "word_timestamps": false,
+        "batched": false
+      },
+      "notes": "Offline cached models. Initialization includes CUDA kernel probe. RSS covers this process. VRAM is optional NVML whole-device usage, including display/other applications; not process allocation.",
+      "initialization_seconds": 14.845067600021139,
+      "backend": {
+        "variant": "cuda",
+        "engine": "faster-whisper",
+        "engine_version": "1.2.1",
+        "ctranslate2": "4.9.1",
+        "device": "cuda",
+        "device_name": "NVIDIA GeForce RTX 5090",
+        "compute_type": "float16",
+        "requested_device": "cuda",
+        "requested_precision": "float32",
+        "model": "medium",
+        "model_revision": "08e178d48790749d25932bbc082711ddcfdfbc4f",
+        "cpu_threads": 23,
+        "model_storage_precision": "float16 reference (not INT8-quantized)"
+      },
+      "audio_extraction_seconds": 0.05936800001654774,
+      "audio_seconds": 110.0,
+      "warmup_seconds": 14.606260900036432,
+      "median_inference_seconds": 12.750448599923402,
+      "status": "ok",
+      "peak_rss_bytes": 1688219648,
+      "baseline_device_vram_bytes": 2888327168,
+      "peak_device_vram_bytes": 6238752768,
+      "total_seconds": 67.93413700000383,
+      "case": "medium-cuda",
+      "quality_passed": null,
+      "runs": [
+        {
+          "inference_seconds": 12.750448599923402,
+          "rtf": 0.11591316909021275,
+          "transcript_sha256": "49bd5ea978087a276af32c53ce48f347bbb603e472e20c49fcfd392f060f7437"
+        },
+        {
+          "inference_seconds": 12.502418699907139,
+          "rtf": 0.11365835181733763,
+          "transcript_sha256": "b1013fd8cc5881b73c66922a252822ba5cb09edff39bd3f5d7d975d7d6f4dda1"
+        },
+        {
+          "inference_seconds": 13.008182300021872,
+          "rtf": 0.11825620272747156,
+          "transcript_sha256": "948ef0a41e701fc2d01f2b60a8db645d224cf57a03775c3726213ae40fec97f0"
+        }
+      ]
+    }
+  ],
+  "local_archives": [
+    {
+      "variant": "cpu",
+      "file": "Transcribe-dev-95ae4ac-win-x64-cpu.zip",
+      "bytes": 81813280,
+      "sha256": "ffa4647144fe083a47572dbf91ced4a77536dc3f5fbad0459819c5301b80dd5f",
+      "zip_crc_verified": true,
+      "license_strict_check": "passed"
+    },
+    {
+      "variant": "cuda",
+      "file": "Transcribe-dev-95ae4ac-win-x64-cuda.zip",
+      "bytes": 1347209253,
+      "sha256": "3f0bd882fb783e7e4877321ed4f49e29571d8cfb2ce1221bbbbea82b1272099b",
+      "zip_crc_verified": true,
+      "license_strict_check": "passed"
+    }
+  ],
+  "pending": [
+    "16 GB CPU-only laptop hardware",
+    "representative Japanese lecture quality vs old Whisper/FP32/INT8",
+    "laptop performance and thermal behavior"
+  ]
+}
