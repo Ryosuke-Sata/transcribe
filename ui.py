@@ -3,7 +3,6 @@
 import tkinter as tk
 from runtime_config import DEFAULT_CPU_PRECISION
 from user_settings import load_settings, save_settings
-from gpu_runtime import runtime_ready
 from tkinter import (
     filedialog,
     messagebox,
@@ -68,6 +67,10 @@ class TranscribeView:
         # =====================================
 
         saved = load_settings()
+        self._gpu_available = False
+        self._gpu_ready = False
+        self._gpu_preparing = False
+        self._gpu_preferred = saved["gpu_enabled"]
         self.model_var = (
             tk.StringVar(
                 value=saved["model"]
@@ -80,7 +83,7 @@ class TranscribeView:
             )
         )
 
-        self.device_var = tk.StringVar(value="自動（GPU優先）" if saved["gpu_enabled"] and runtime_ready() else "CPU")
+        self.device_var = tk.StringVar(value="CPU")
         self.cpu_precision_var = tk.StringVar(value=next(
             name for name, value in self.CPU_PRECISIONS.items() if value == DEFAULT_CPU_PRECISION
         ))
@@ -262,23 +265,26 @@ class TranscribeView:
             ),
         )
 
-        ttk.Label(settings_frame, text="処理デバイス:").grid(row=1, column=0, sticky="w", pady=(12, 0))
+        self.device_label = ttk.Label(settings_frame, text="処理デバイス:")
+        self.device_label.grid(row=1, column=0, sticky="w", pady=(12, 0))
         self.device_combo = ttk.Combobox(
             settings_frame, textvariable=self.device_var, values=list(self.DEVICES), state="readonly", width=20
         )
         self.device_combo.grid(row=1, column=1, padx=(10, 25), pady=(12, 0))
         self.device_combo.bind("<<ComboboxSelected>>", lambda event: self._update_device_controls())
-        ttk.Label(settings_frame, text="CPU計算精度:").grid(row=1, column=2, sticky="w", pady=(12, 0))
+        self.precision_label = ttk.Label(settings_frame, text="CPU計算精度:")
+        self.precision_label.grid(row=1, column=2, sticky="w", pady=(12, 0))
         self.cpu_precision_combo = ttk.Combobox(
             settings_frame, textvariable=self.cpu_precision_var,
             values=list(self.CPU_PRECISIONS), state="readonly", width=30
         )
         self.cpu_precision_combo.grid(row=1, column=3, padx=(10, 0), pady=(12, 0))
-        self.gpu_button = ttk.Button(settings_frame, text="GPUを有効にする")
+        self.gpu_button = ttk.Button(settings_frame, text="GPUを使う（初回設定）")
         self.gpu_button.grid(row=2, column=0, columnspan=2, sticky="w", pady=(12, 0))
         ttk.Label(settings_frame, textvariable=self.device_info_var, wraplength=790).grid(
             row=3, column=0, columnspan=4, sticky="w", pady=(10, 0)
         )
+        self.set_gpu_state(available=False, ready=False)
 
         # =====================================
         # File selection
@@ -693,6 +699,8 @@ class TranscribeView:
         )
 
     def get_device(self):
+        if not self._gpu_ready:
+            return "cpu"
         return self.DEVICES[self.device_var.get()]
 
     def get_cpu_precision(self):
@@ -708,13 +716,57 @@ class TranscribeView:
 
     def _update_device_controls(self):
         self.device_combo.configure(state="disabled" if self._running else "readonly")
-        self.gpu_button.configure(state="disabled" if self._running else "normal")
+        self.gpu_button.configure(
+            state="disabled" if self._running or self._gpu_preparing else "normal"
+        )
         self.cpu_precision_combo.configure(
             state="disabled" if self._running else "readonly"
         )
 
     def set_gpu_enable_command(self, command):
         self.gpu_button.configure(command=command)
+
+    def set_gpu_state(self, available, ready, prefer_auto=False):
+        """Show optional controls only when the driver and runtime warrant them."""
+        self._gpu_available = bool(available)
+        self._gpu_ready = bool(available and ready)
+        if self._gpu_ready:
+            if (prefer_auto or self._gpu_preferred) and not self._running:
+                self.device_var.set("自動（GPU優先）")
+        else:
+            self.device_var.set("CPU")
+
+        if self._gpu_ready:
+            self.device_label.grid()
+            self.device_combo.grid()
+            self.precision_label.grid_configure(row=1, column=2)
+            self.cpu_precision_combo.grid_configure(row=1, column=3)
+        else:
+            self.device_label.grid_remove()
+            self.device_combo.grid_remove()
+            self.precision_label.grid_configure(row=1, column=0)
+            self.cpu_precision_combo.grid_configure(row=1, column=1)
+
+        if self._gpu_available and not self._gpu_ready:
+            self.gpu_button.grid()
+        else:
+            self.gpu_button.grid_remove()
+        self._update_device_controls()
+
+    def set_gpu_preparing(self, preparing):
+        self._gpu_preparing = preparing
+        self._update_device_controls()
+
+    def can_prepare_gpu(self):
+        return self._gpu_available and not self._gpu_ready
+
+    def confirm_gpu_download(self):
+        return messagebox.askyesno(
+            "GPUの初回設定",
+            "GPUを使うため、追加のライブラリを取得します。\n"
+            "初回のダウンロード量は最大約1.3 GBです。続けますか？",
+            parent=self.root,
+        )
 
     def get_model(self):
         return (

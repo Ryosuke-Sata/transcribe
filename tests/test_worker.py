@@ -90,18 +90,73 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(view.get_cpu_precision(), "float32")
         self.assertEqual(tuple(view.model_combo.cget("values")), tuple(view.MODELS))
         self.assertNotIn("品質比較は未実施", view.device_info_var.get())
+        self.assertEqual(view.gpu_button.winfo_manager(), "")
+        self.assertEqual(view.device_combo.winfo_manager(), "")
         view.set_running(True)
         self.assertEqual(str(view.cpu_precision_combo.cget("state")), "disabled")
         view.set_running(False)
         self.assertEqual(str(view.cpu_precision_combo.cget("state")), "readonly")
 
     def test_gpu_preference_uses_automatic_fallback(self):
-        with patch("ui.load_settings", return_value={"model":"large-v3", "gpu_enabled":True}), \
-             patch("ui.runtime_ready", return_value=True):
+        with patch("ui.load_settings", return_value={"model":"large-v3", "gpu_enabled":True}):
             view = TranscribeView(self.root)
+        view.set_gpu_state(True, True)
         self.assertEqual(view.get_model(), "large-v3")
         self.assertEqual(view.get_device(), "auto")
+        self.assertEqual(view.device_combo.winfo_manager(), "grid")
+        self.assertEqual(view.gpu_button.winfo_manager(), "")
         self.assertEqual(str(view.cpu_precision_combo.cget("state")), "readonly")
+
+    def test_gpu_setup_control_only_shows_when_needed(self):
+        with patch("ui.load_settings", return_value={"model":"small", "gpu_enabled":False}):
+            view = TranscribeView(self.root)
+        view.set_gpu_state(True, False)
+        self.assertEqual(view.gpu_button.winfo_manager(), "grid")
+        self.assertEqual(view.device_combo.winfo_manager(), "")
+        view.device_var.set("自動（GPU優先）")
+        self.assertEqual(view.get_device(), "cpu")
+        view.set_gpu_preparing(True)
+        self.assertEqual(str(view.gpu_button.cget("state")), "disabled")
+        view.set_gpu_preparing(False)
+        view.set_gpu_state(True, True, prefer_auto=True)
+        self.assertEqual(view.gpu_button.winfo_manager(), "")
+        self.assertEqual(view.get_device(), "auto")
+        view.set_device_info({"model": "small", "device_name": "CPU", "compute_type": "float32"})
+        self.assertIn("処理デバイス: CPU", view.device_info_var.get())
+
+    def test_gpu_detection_does_not_download_and_decline_does_not_prepare(self):
+        with patch("app.threading.Thread"), patch("app.gpu_available", return_value=False), \
+             patch("app.runtime_ready") as ready:
+            app = TranscribeApp(self.root)
+            app._probe_gpu()
+            app._read_gpu_events()
+        ready.assert_not_called()
+        self.assertFalse(app.view.can_prepare_gpu())
+        with patch.object(app.view, "confirm_gpu_download") as confirm, patch("app.enable_gpu") as download:
+            app.enable_gpu()
+        confirm.assert_not_called()
+        download.assert_not_called()
+
+        app.view.set_gpu_state(True, False)
+        with patch.object(app.view, "confirm_gpu_download", return_value=False) as confirm, \
+             patch("app.enable_gpu") as download:
+            app.enable_gpu()
+        confirm.assert_called_once()
+        download.assert_not_called()
+        self.assertFalse(app._gpu_busy)
+
+    def test_completed_gpu_setup_hides_button_and_selects_auto(self):
+        with patch("app.threading.Thread"):
+            app = TranscribeApp(self.root)
+        app.view.set_gpu_state(True, False)
+        app._gpu_events.put(("done", 1200000000))
+        with patch("app.save_settings") as save:
+            app._read_gpu_events()
+        save.assert_called_once_with(gpu_enabled=True)
+        self.assertEqual(app.view.gpu_button.winfo_manager(), "")
+        self.assertEqual(app.view.get_device(), "auto")
+        app.view.device_var.set("CPU")
+        self.assertEqual(app.view.get_device(), "cpu")
 
     def test_engine_control_is_absent(self):
         view = TranscribeView(self.root)
@@ -110,6 +165,7 @@ class GuiTests(unittest.TestCase):
         self.assertEqual(str(view.gpu_button.cget("state")), "disabled")
         view.set_running(False)
         self.assertEqual(str(view.gpu_button.cget("state")), "normal")
+        self.assertEqual(view.gpu_button.winfo_manager(), "")
 
     def test_model_initialization_can_be_stopped_and_restarted(self):
         app = TranscribeApp(self.root)

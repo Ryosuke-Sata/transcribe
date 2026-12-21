@@ -7,7 +7,7 @@ import threading
 
 from ui import TranscribeView
 from worker import transcribe_worker
-from gpu_runtime import enable_gpu
+from gpu_runtime import enable_gpu, gpu_available, runtime_ready
 from user_settings import save_settings
 
 
@@ -58,6 +58,7 @@ class TranscribeApp:
             100,
             self._process_events,
         )
+        threading.Thread(target=self._probe_gpu, daemon=True).start()
 
     # =========================================
     # Start
@@ -251,11 +252,21 @@ class TranscribeApp:
             self._process_events,
         )
 
+    def _probe_gpu(self):
+        try:
+            available = gpu_available()
+            ready = runtime_ready() if available else False
+        except Exception:
+            available, ready = False, False
+        self._gpu_events.put(("detected", (available, ready)))
+
     def enable_gpu(self):
-        if self._gpu_busy or self._is_running():
+        if self._gpu_busy or self._is_running() or not self.view.can_prepare_gpu():
+            return
+        if not self.view.confirm_gpu_download():
             return
         self._gpu_busy = True
-        self.view.gpu_button.configure(state="disabled")
+        self.view.set_gpu_preparing(True)
         self.view.set_status("GPUを準備しています...")
         def prepare():
             try:
@@ -271,21 +282,23 @@ class TranscribeApp:
                 kind, value = self._gpu_events.get_nowait()
             except queue.Empty:
                 return
-            if kind == "progress":
+            if kind == "detected":
+                self.view.set_gpu_state(*value, prefer_auto=not self._is_running())
+            elif kind == "progress":
                 self.view.set_status(value)
             else:
                 self._gpu_busy = False
-                self.view.gpu_button.configure(state="normal" if not self._is_running() else "disabled")
+                self.view.set_gpu_preparing(False)
                 if kind == "done":
+                    self.view.set_gpu_state(True, True, prefer_auto=True)
                     try:
                         save_settings(gpu_enabled=True)
                     except OSError as exc:
                         self.view.show_error("設定保存エラー", str(exc))
-                        continue
-                    self.view.device_var.set("自動（GPU優先）")
                     self.view.set_status("GPUを有効にしました。次の文字起こしから使用します。")
                     self.view.append_log(f"GPU用ファイルの追加取得: {value // 1_000_000} MB")
                 else:
+                    self.view.set_gpu_state(True, False)
                     self.view.device_var.set("CPU")
                     self.view.set_status("GPUを準備できませんでした。CPUを使用できます。")
                     self.view.show_error("GPUの準備に失敗しました", value)
